@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCardDrag, type Release } from './useCardDrag'
 import {
   ArrowLeft, ArrowRight, ArrowRightLeft, Check, Layers, Maximize, Minimize, Pencil,
   RotateCcw, RotateCw, Shuffle, SlidersHorizontal, Star, Volume2, VolumeX,
@@ -31,6 +32,7 @@ type Departure = {
   step: number
   height: number
   room: number
+  release?: Release
 }
 
 function CardFace({ card, side, plain, hidden, children }: {
@@ -47,6 +49,22 @@ function CardFace({ card, side, plain, hidden, children }: {
   </div>
 }
 
+function CardSnapshot({ card, side, plain }: { card: Card, side: Side, plain: boolean }) {
+  return <CardFace card={card} side={side} plain={plain}>
+    <span className="icon-btn"><Volume2 /></span>
+    <span className="icon-btn"><Pencil /></span>
+    <span className={'icon-btn' + (card.starred ? ' gold' : '')}><Star fill={card.starred ? 'currentColor' : 'none'} /></span>
+  </CardFace>
+}
+
+function releaseStyle(point?: Release): CSSProperties | undefined {
+  if (!point) return
+  return {
+    transform: 'translate(' + point.x + 'px, ' + point.y + 'px) rotate(' + point.angle + 'deg)',
+    '--release-y': point.y + 'px',
+  } as CSSProperties
+}
+
 export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, children }: Props) {
   const [order, setOrder] = useState<string[] | null>(null)
   const [starred, setStarred] = useState(false)
@@ -59,7 +77,6 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
   const [departures, setDepartures] = useState<Departure[]>([])
   const slideId = useRef(0)
   const stack = useRef<HTMLDivElement>(null)
-  const touch = useRef<{ x: number, y: number } | null>(null)
   const tabNavigation = useRef(false)
   const focusButton = useRef<HTMLButtonElement>(null)
   const stars = deck.cards.filter(c => c.starred)
@@ -73,11 +90,15 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
   const visibleSide = front ? 'front' : 'back'
   const text = card[visibleSide]
 
-  function go(next: Card, step = 0) {
+  const drag = useCardDrag(stack, cards.length > 1, move, flip)
+  const neighbor = (step: number) => cards[(index + step + cards.length) % cards.length]
+
+  function go(next: Card, step = 0, release?: Release) {
+    drag.reset()
     if (step && stack.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // Keep the outgoing side above the live card, even on consecutive swipes.
       const { height, left } = stack.current.getBoundingClientRect()
-      const leaving: Departure = { id: ++slideId.current, card, side: visibleSide, step, height, room: left }
+      const leaving: Departure = { id: ++slideId.current, card, side: visibleSide, step, height, room: left, release }
       setDepartures(previous => [leaving, ...previous])
     } else {
       setDepartures([])
@@ -86,9 +107,9 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
     setRevealed(false)
     onMove(next)
   }
-  function move(step: number) {
+  function move(step: number, release?: Release) {
     if (cards.length === 1) return
-    go(cards[(index + step + cards.length) % cards.length], step)
+    go(neighbor(step), step, release)
   }
   function flip() {
     setAnimate(true)
@@ -165,6 +186,10 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
       if (e.key === 'Tab') tabNavigation.current = true
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat ||
         document.querySelector('dialog[open], .menu') || (e.target as HTMLElement)?.matches('input, textarea, select')) return
+      if (drag.active.current) {
+        if (e.key === 'Escape') drag.cancel()
+        return
+      }
       switch (e.key.toLowerCase()) {
         case 'arrowleft': move(-1); break
         case 'arrowright': move(1); break
@@ -216,38 +241,31 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
         </div>
       </div>
       <div ref={stack} className={'stack' + (cards.length === 1 ? ' single' : '')}>
-        {/* Keep one stable hit target and keyboard focus while the card turns. */}
-        <button className="face" onClick={flip} aria-label={text + '. Flip card'} aria-live="polite"
-          onTouchStart={e => {
-            const start = e.touches[0]
-            touch.current = { x: start.clientX, y: start.clientY }
-          }}
-          onTouchEnd={e => {
-            if (!touch.current) return
-            const end = e.changedTouches[0]
-            const dx = end.clientX - touch.current.x
-            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - touch.current.y) * 2) move(dx < 0 ? 1 : -1)
-            touch.current = null
-          }} />
-        <div key={card.id} className={'flipper' + (front ? '' : ' turned') + (animate ? ' animated' : '')}>
-          {(['front', 'back'] as const).map(side => (
-            <CardFace key={side} card={card} side={side} plain={plain} hidden={side !== visibleSide}>
-              <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
-              <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
-              <StarButton active={card.starred} onClick={star} />
-            </CardFace>
-          ))}
+        {/* The hit target stays put while the visual card follows the pointer. */}
+        <button className="face" {...drag.handlers} aria-label={text + '. Flip card'} aria-live="polite" />
+        {drag.preview !== 0 && <div className="under-card" inert aria-hidden="true">
+          <CardSnapshot card={neighbor(drag.preview)} side={reverse ? 'back' : 'front'} plain={plain} />
+        </div>}
+        <div className="drag-bounds">
+          <div key={card.id} className={'flipper' + (front ? '' : ' turned') + (animate ? ' animated' : '') +
+            (drag.preview ? ' dragging' : '') + (drag.returning ? ' returning' : '')}
+            onAnimationEnd={e => { if (e.animationName === 'return-card') drag.reset() }}>
+            {(['front', 'back'] as const).map(side => (
+              <CardFace key={side} card={card} side={side} plain={plain} hidden={side !== visibleSide}>
+                <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
+                <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
+                <StarButton active={card.starred} onClick={star} />
+              </CardFace>
+            ))}
+          </div>
         </div>
         {departures.map(item => (
           <div key={item.id} className="slide-path"
             style={{ height: item.height, marginInline: -item.room, paddingInline: item.room }}>
-            <div inert aria-hidden="true" className={'departing' + (item.step < 0 ? ' to-right' : '')}
+            <div inert aria-hidden="true" style={releaseStyle(item.release)}
+              className={'departing' + (item.step < 0 ? ' to-right' : '') + (item.release ? ' released' : '')}
               onAnimationEnd={() => setDepartures(previous => previous.filter(d => d.id !== item.id))}>
-              <CardFace card={item.card} side={item.side} plain={plain}>
-                <span className="icon-btn"><Volume2 /></span>
-                <span className="icon-btn"><Pencil /></span>
-                <span className={'icon-btn' + (item.card.starred ? ' gold' : '')}><Star fill={item.card.starred ? 'currentColor' : 'none'} /></span>
-              </CardFace>
+              <CardSnapshot card={item.card} side={item.side} plain={plain} />
             </div>
           </div>
         ))}

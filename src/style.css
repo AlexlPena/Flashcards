@@ -219,7 +219,6 @@ main { width: min(920px, 100% - 64px); margin: clamp(32px,5.8vh,64px) auto 58px 
 .stack {
   position: relative;
   isolation: isolate;
-  perspective: clamp(1050px, 220vw, 2600px);
   --radius: 22px;
   border-radius: var(--radius);
 }
@@ -240,6 +239,40 @@ main { width: min(920px, 100% - 64px); margin: clamp(32px,5.8vh,64px) auto 58px 
   inset: 0;
   border-radius: inherit;
   touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.stack:not(.single) .face { cursor: grab }
+.stack:has(.dragging:not(.returning)) .face { cursor: grabbing }
+.drag-bounds {
+  perspective: clamp(1050px, 220vw, 2600px);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.stack:has(.dragging) .drag-bounds {
+  margin-inline: calc(-1 * var(--drag-room));
+  padding-inline: var(--drag-room);
+  overflow-x: clip;
+}
+.under-card {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  translate: 0 calc(8px * (1 - var(--lift)));
+  scale: calc(.972 + .028 * var(--lift));
+}
+.under-card .scene { height: 100% }
+.flipper.dragging {
+  translate: var(--drag-x) var(--drag-y);
+  rotate: var(--drag-angle);
+  will-change: translate, rotate;
+}
+.flipper.returning { animation: return-card 230ms cubic-bezier(.2,.8,.32,1) both }
+@keyframes return-card {
+  to { translate: 0 0; rotate: 0deg }
 }
 .flipper {
   --turn: 680ms cubic-bezier(.36,.06,.64,.94);
@@ -268,15 +301,18 @@ main { width: min(920px, 100% - 64px); margin: clamp(32px,5.8vh,64px) auto 58px 
   animation: slide-off 520ms cubic-bezier(.38,.06,.36,1) both;
 }
 .departing.to-right { --travel: 111%; --tilt: 4deg }
-.departing .scene {
-  height: 100%;
+.departing.released {
+  animation-duration: 310ms;
+  animation-timing-function: cubic-bezier(.2,.62,.35,1);
+}
+.departing .scene { height: 100% }
+.departing .scene, .dragging .scene {
   box-shadow: 0 8px 22px #23385b30, 0 2px 5px #23385b18;
 }
-.stack:has(.slide-path) .flipper { animation: rise-through-stack 490ms cubic-bezier(.36,0,.24,1) both }
+.stack:has(.departing:not(.released)) .flipper:not(.dragging) { animation: rise-through-stack 490ms cubic-bezier(.36,0,.24,1) both }
 @keyframes slide-off {
-  0% { transform: translateX(0) rotate(0) }
   64% { opacity: 1 }
-  100% { transform: translateX(var(--travel)) rotate(var(--tilt)); opacity: 0 }
+  100% { transform: translate(var(--travel), var(--release-y, 0px)) rotate(var(--tilt)); opacity: 0 }
 }
 @keyframes rise-through-stack {
   from { translate: 0 8px; scale: .972 }
@@ -317,7 +353,7 @@ main { width: min(920px, 100% - 64px); margin: clamp(32px,5.8vh,64px) auto 58px 
 }
 .scene[inert]::after { opacity: .3 }
 .flipper.animated .scene::after { transition: opacity var(--turn) }
-.flipper .scene:not([inert]) .scene-actions { pointer-events: auto }
+.flipper:not(.dragging) .scene:not([inert]) .scene-actions { pointer-events: auto }
 .side {
   position: absolute;
   left: 25px;
@@ -414,8 +450,8 @@ kbd {
   nav button:hover, .switch-deck:hover, .switch-deck:hover > svg { color: var(--primary) }
   .scene-actions .icon-btn:enabled:hover { background: #ffffff80; color: #192e50 }
   .scene-actions .icon-btn.gold:hover { color: #ffb40d }
-  .face:hover + .flipper .flip-hint { color: #233f66 }
-  .face:hover + .flipper .flip-hint svg { transform: rotate(35deg); transition: transform .25s }
+  .face:hover ~ .drag-bounds .flip-hint { color: #233f66 }
+  .face:hover ~ .drag-bounds .flip-hint svg { transform: rotate(35deg); transition: transform .25s }
 }
 @media (pointer: coarse) { .touch-hint { display: inline } .mouse-hint, .hints { display: none } }
 @media (max-height: 790px) and (min-width: 761px) {
@@ -540,5 +576,6 @@ kbd {
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-path { display: none }
+  .flipper.dragging { rotate: none }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }
