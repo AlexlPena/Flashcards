@@ -79,7 +79,7 @@ test('narrow screens fit a long card and stay usable during a quiz', async ({ pa
   await page.getByRole('textbox', { name: 'Front' }).fill('Long card with several lines.\n'.repeat(15))
   await button(page, 'Save changes').click()
   await fits()
-  const copy = page.locator('.face-copy')
+  const copy = page.locator('.scene:not([inert]) .face-copy')
   expect(await copy.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   await button(page, 'Quiz').click()
   await fits()

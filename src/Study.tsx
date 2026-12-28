@@ -18,6 +18,11 @@ type Props = {
   children: ReactNode
 }
 
+function faceSize(text: string) {
+  if (text.length > 115 || text.split('\n').length > 3) return 'long'
+  return text.length > 46 || text.includes('\n') ? 'medium' : ''
+}
+
 export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, children }: Props) {
   const [order, setOrder] = useState<string[] | null>(null)
   const [starred, setStarred] = useState(false)
@@ -38,7 +43,8 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
   const index = Math.max(0, cards.findIndex(c => c.id === position))
   const card = cards[index]
   const front = revealed === reverse
-  const text = front ? card.front : card.back
+  const visibleSide = front ? 'front' : 'back'
+  const text = card[visibleSide]
 
   function go(next: Card) {
     setAnimate(false)
@@ -147,8 +153,6 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
     }
   })
 
-  const size = text.length > 115 || text.split('\n').length > 3 ? 'long' :
-    text.length > 46 || text.includes('\n') ? 'medium' : ''
   const options = [
     { text: 'Starred only', Icon: Star, selected: onlyStars, disabled: stars.length === 0,
       choose: () => { setStarred(!onlyStars); setOrder(null); go(onlyStars ? deck.cards[0] : stars[0]) } },
@@ -177,30 +181,35 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
         </div>
       </div>
       <div className={'stack' + (cards.length === 1 ? ' single' : '')}>
-        <div className={'scene' + (plain ? ' plain' : '') + (front ? '' : ' answer')}>
-          <button className={'face ' + size} onClick={flip} aria-label={text + '. Flip card'}
-            onTouchStart={e => {
-              const start = e.touches[0]
-              touch.current = { x: start.clientX, y: start.clientY }
-            }}
-            onTouchEnd={e => {
-              if (!touch.current) return
-              const end = e.changedTouches[0]
-              const dx = end.clientX - touch.current.x
-              if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - touch.current.y) * 2) move(dx < 0 ? 1 : -1)
-              touch.current = null
-            }}>
-            <span className="side">{front ? 'Front' : 'Back'}</span>
-            <span className="face-content" key={card.id + front} aria-live="polite">
-              <span className={'face-copy' + (animate ? ' flipping' : '')} dir="auto">{text}</span>
-              <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
-            </span>
-          </button>
-          <div className="scene-actions">
-            <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
-            <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
-            <StarButton active={card.starred} onClick={star} />
-          </div>
+        {/* Keep one stable hit target and keyboard focus while the card turns. */}
+        <button className="face" onClick={flip} aria-label={text + '. Flip card'} aria-live="polite"
+          onTouchStart={e => {
+            const start = e.touches[0]
+            touch.current = { x: start.clientX, y: start.clientY }
+          }}
+          onTouchEnd={e => {
+            if (!touch.current) return
+            const end = e.changedTouches[0]
+            const dx = end.clientX - touch.current.x
+            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - touch.current.y) * 2) move(dx < 0 ? 1 : -1)
+            touch.current = null
+          }} />
+        <div className={'flipper' + (front ? '' : ' turned') + (animate ? ' animated' : '')}>
+          {(['front', 'back'] as const).map(side => (
+            <div key={side} inert={side !== visibleSide} aria-hidden={side !== visibleSide}
+              className={'scene ' + faceSize(card[side]) + (side === 'back' ? ' answer' : '') + (plain ? ' plain' : '')}>
+              <span className="side" aria-hidden="true">{side === 'front' ? 'Front' : 'Back'}</span>
+              <span className="face-content" aria-hidden="true">
+                <span className="face-copy" dir="auto">{card[side]}</span>
+                <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
+              </span>
+              <div className="scene-actions">
+                <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
+                <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
+                <StarButton active={card.starred} onClick={star} />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
       <div className="transport">
