@@ -1,0 +1,186 @@
+.as-panel {
+  --ok: #11704b;
+  --wrong: #b63846;
+  padding: clamp(22px, 4vw, 42px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 8px 28px rgb(38 65 115 / 5%);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.as-panel :is(h2, h3, p, fieldset, ol) { margin: 0; }
+.as-panel h2 { font-size: 25px; line-height: 1.25; letter-spacing: -.03em; }
+.as-panel h3 { font-size: 19px; letter-spacing: -.02em; }
+.as-panel :is(button, input, textarea) { font-family: inherit; }
+.as-panel button { font-size: 15px; color: inherit; cursor: pointer; }
+.as-panel button:disabled, .as-panel label:has(:disabled) { opacity: .52; cursor: default; }
+.as-panel svg { flex: none; }
+.as-panel :is(button, textarea, input):focus-visible, .as-format-grid label:has(:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.as-panel .as-subtitle, .as-panel .as-hint, .as-summary p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.as-panel .as-formats { padding: 0; min-width: 0; border: 0; margin-block: 28px 18px; }
+.as-formats legend, .as-count label { padding: 0; font-weight: 650; }
+.as-format-grid, .as-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.as-format-grid label, .as-choices button, .as-panel .as-button, .as-panel .as-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 15px;
+}
+.as-format-grid label { position: relative; padding-inline: 8px; }
+.as-format-grid input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: inherit; margin: 0; }
+.as-format-grid label:has(:checked), .as-choices button[aria-pressed=true] {
+  color: var(--primary);
+  background: var(--soft);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 .5px currentColor;
+}
+@media (hover: hover) {
+  .as-format-grid label:has(:enabled):hover, .as-panel button:enabled:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--soft);
+  }
+}
+.as-count, .as-count div, .as-options, .as-options label, .as-footer, .as-actions, .as-summary, .as-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.as-count, .as-progress { justify-content: space-between; }
+.as-count { margin-block: 22px; }
+.as-count div { font-size: 15px; color: var(--muted); }
+.as-count input, .as-panel .as-answer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--ink);
+  font-size: 16px;
+  width: 86px;
+}
+.as-options {
+  column-gap: clamp(20px, 4vw, 44px);
+  padding-block: 20px;
+  border-block: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 500;
+}
+.as-options label { cursor: pointer; gap: 9px; }
+.as-options input { margin: 0; width: 18px; height: 18px; accent-color: var(--primary); cursor: inherit; }
+.as-footer { margin-top: 24px; }
+.as-panel .as-link {
+  padding-inline: 6px;
+  color: var(--primary);
+  background: transparent;
+  border: none;
+}
+.as-panel .as-primary {
+  padding-inline: 26px;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: white;
+}
+.as-panel button.as-primary:enabled:hover { background: #244dce; color: white; }
+.as-footer .as-button { margin-left: auto; }
+.as-progress { font-size: 15px; font-weight: 650; }
+.as-progress span:last-child { color: var(--muted); font-weight: 500; }
+.as-track { margin-top: 12px; background: var(--soft); }
+.as-track, .as-track div { height: 6px; border-radius: 4px; }
+.as-track div { background: var(--primary); }
+.as-panel .as-prompt {
+  font-size: clamp(23px, 3vw, 30px);
+  white-space: pre-wrap;
+  text-align: center;
+  margin-block: clamp(28px, 5vw, 50px);
+  text-wrap: balance;
+}
+.as-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.as-choices button {
+  text-align: left;
+  justify-content: start;
+  padding: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 550;
+  gap: 14px;
+}
+.as-choices button span {
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.as-choices button:disabled { opacity: 1; }
+.as-choices button[aria-pressed=true] span { background: var(--primary); color: white; }
+.as-choices button.as-right-option, .as-choices button.as-wrong-option {
+  color: var(--ok);
+  background: #effbf6;
+  border-color: currentColor;
+}
+.as-choices button.as-wrong-option { color: var(--wrong); background: #fff3f4; }
+.as-choices button:is(.as-right-option, .as-wrong-option) span { background: transparent; color: inherit; }
+.as-panel .as-answer { width: 100%; display: block; resize: vertical; min-height: 74px; padding: 16px; }
+.as-answer:disabled { opacity: 1; background: var(--soft); }
+.as-feedback:not(:empty) { margin-top: 22px; }
+.as-feedback strong { display: flex; gap: 8px; align-items: center; }
+.as-feedback p { color: var(--muted); margin-top: 12px; font-size: 14px; }
+.as-feedback b, .as-review li { white-space: pre-wrap; }
+.as-ok { color: var(--ok); }
+.as-wrong { color: var(--wrong); }
+.as-summary { gap: 22px; }
+.as-summary strong { color: var(--primary); font-size: clamp(38px, 6vw, 62px); line-height: 1.1; letter-spacing: -.055em; }
+.as-actions { margin-block: 26px 36px; }
+.as-panel .as-review { list-style: none; padding: 0; margin-top: 12px; }
+.as-review li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; gap: 12px; }
+.as-review svg { margin-top: 2px; }
+.as-review p { margin-top: 4px; }
+
+@media (max-width: 680px) {
+  .as-panel { border-radius: 18px; padding: 20px; }
+  .as-choices, .as-format-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .as-choices button, .as-format-grid label { padding: 12px; justify-content: start; }
+  .as-progress { font-size: 13px; }
+  .as-options { display: grid; }
+  .as-footer { gap: 8px; }
+  .as-footer .as-button { padding-inline: 16px; }
+  .as-footer .as-button:only-child, .as-actions button { width: 100%; }
+  .as-summary { gap: 14px; }
+}
+
+@media (max-width: 400px) {
+  .as-footer button { width: 100%; }
+}

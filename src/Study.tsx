@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  ArrowLeft, ArrowRight, ArrowRightLeft, Check, Layers, Maximize, Minimize, Pencil,
+  RotateCcw, RotateCw, Shuffle, SlidersHorizontal, Star, Volume2, VolumeX,
+} from 'lucide-react'
+import { shuffled } from './grading'
+import type { Card, Deck } from './model'
+import { IconButton, Popup, StarButton } from './ui'
+
+type Props = {
+  deck: Deck
+  position?: string
+  onMove: (card: Card, reviewed?: boolean) => void
+  onEdit: (card: Card) => void
+  onStar: (card: Card) => void
+  onList: () => void
+  notify: (message: string) => void
+  children: ReactNode
+}
+
+export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, children }: Props) {
+  const [order, setOrder] = useState<string[] | null>(null)
+  const [starred, setStarred] = useState(false)
+  const [reverse, setReverse] = useState(false)
+  const [plain, setPlain] = useState(false)
+  const [focus, setFocus] = useState(false)
+  const [revealed, setRevealed] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [animate, setAnimate] = useState(false)
+  const touch = useRef<{ x: number, y: number } | null>(null)
+  const tabNavigation = useRef(false)
+  const focusButton = useRef<HTMLButtonElement>(null)
+  const stars = deck.cards.filter(c => c.starred)
+  const onlyStars = starred && stars.length > 0
+  const base = onlyStars ? stars : deck.cards
+  const ranks = new Map(order?.map((id, i) => [id, i]))
+  const cards = order ? [...base].sort((a,b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity)) : base
+  const index = Math.max(0, cards.findIndex(c => c.id === position))
+  const card = cards[index]
+  const front = revealed === reverse
+  const text = front ? card.front : card.back
+
+  function go(next: Card) {
+    setAnimate(false)
+    setRevealed(false)
+    onMove(next)
+  }
+  function move(step: number) {
+    if (cards.length === 1) return
+    go(cards[(index + step + cards.length) % cards.length])
+  }
+  function flip() {
+    setAnimate(true)
+    setRevealed(!revealed)
+    if (!revealed) onMove(card, true)
+  }
+  function star() {
+    if (onlyStars && stars.length === 1) {
+      setStarred(false)
+      notify('No starred cards left. Showing all cards.')
+    } else if (onlyStars) move(1)
+    onStar(card)
+  }
+  function shuffle() {
+    if (!order) {
+      const newOrder = shuffled(base)
+      if (newOrder.length > 1 && newOrder[0] === card) newOrder.push(newOrder.shift()!)
+      setOrder(newOrder.map(c => c.id))
+      go(newOrder[0])
+    } else {
+      setOrder(null)
+      go(base[0])
+    }
+  }
+  function speak() {
+    if (!('speechSynthesis' in window)) return notify('Read aloud is unavailable in this browser.')
+    const engine = window.speechSynthesis
+    engine.cancel()
+    if (speaking) {
+      setSpeaking(false)
+      return
+    }
+    const voices = engine.getVoices().filter(v => v.localService)
+    const language = deck.id === 'languages' && front ? 'es' : navigator.language.split('-')[0]
+    const voice = voices.find(v => v.lang.startsWith(language)) || voices[0]
+    if (!voice) return notify('No local speech voice is available. Check your device’s speech settings.')
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.voice = voice
+    utterance.lang = voice.lang
+    utterance.onend = () => setSpeaking(false)
+    utterance.onerror = e => {
+      setSpeaking(false)
+      if (!['interrupted', 'canceled'].includes(e.error)) notify('Could not read this card aloud.')
+    }
+    setSpeaking(true)
+    engine.speak(utterance)
+  }
+
+  useEffect(() => {
+    window.speechSynthesis?.getVoices()
+    setSpeaking(false)
+    return () => window.speechSynthesis?.cancel()
+  }, [card.id, text])
+
+  useEffect(() => {
+    if (!focus) return
+    const frame = focusButton.current?.closest('.study-area')
+    const main = document.querySelector('main')
+    const header = document.querySelector('header')
+    const siblings = [...(main?.children || [])].filter(el => el !== frame && el instanceof HTMLElement) as HTMLElement[]
+    if (header) siblings.push(header)
+    siblings.forEach(el => { el.inert = true })
+    document.body.classList.add('focusing')
+    focusButton.current?.focus({ preventScroll: true })
+    return () => {
+      document.body.classList.remove('focusing')
+      siblings.forEach(el => { el.inert = false })
+    }
+  }, [focus])
+
+  useEffect(() => {
+    function pointer() { tabNavigation.current = false }
+    function handle(e: KeyboardEvent) {
+      if (e.key === 'Tab') tabNavigation.current = true
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat ||
+        document.querySelector('dialog[open], .menu') || (e.target as HTMLElement)?.matches('input, textarea, select')) return
+      switch (e.key.toLowerCase()) {
+        case 'arrowleft': move(-1); break
+        case 'arrowright': move(1); break
+        case ' ':
+          if (tabNavigation.current && (e.target as HTMLElement)?.closest('button:not(.face)')) return
+          flip()
+          break
+        case 's': star(); break
+        case 'e': onEdit(card); break
+        case 'f': setFocus(!focus); break
+        case 'escape': if (focus) setFocus(false); break
+        default: return
+      }
+      e.preventDefault()
+    }
+    document.addEventListener('keydown', handle)
+    document.addEventListener('pointerdown', pointer)
+    return () => {
+      document.removeEventListener('keydown', handle)
+      document.removeEventListener('pointerdown', pointer)
+    }
+  })
+
+  const size = text.length > 115 || text.split('\n').length > 3 ? 'long' :
+    text.length > 46 || text.includes('\n') ? 'medium' : ''
+  const options = [
+    { text: 'Starred only', Icon: Star, selected: onlyStars, disabled: stars.length === 0,
+      choose: () => { setStarred(!onlyStars); setOrder(null); go(onlyStars ? deck.cards[0] : stars[0]) } },
+    { text: 'Show backs first', Icon: ArrowRightLeft, selected: reverse,
+      choose: () => { setReverse(!reverse); go(card) } },
+    { text: 'Plain background', Icon: Layers, selected: plain, choose: () => setPlain(!plain) },
+  ]
+  return <div className={'study-area' + (focus ? ' is-focus' : '')}>
+    <div className="study-in">
+      <div className="tools">
+        {focus ? <strong className="focus-title">{deck.title}</strong> : children}
+        <div className="tools-right">
+          <button className="quiet" title="Shuffle" aria-label="Shuffle" aria-pressed={!!order} onClick={shuffle}
+            disabled={base.length < 2 && !order}><Shuffle /><span>Shuffle</span></button>
+          <Popup button={props => <button className={'quiet' + (onlyStars || reverse || plain ? ' selected' : '')}
+            title="Study options" aria-label="Study options" {...props}><SlidersHorizontal /><span>Options</span></button>}>
+            {close => <>
+              {options.map(({ text, Icon, selected, disabled, choose }) =>
+                <button key={text} aria-pressed={selected} disabled={disabled} onClick={() => { choose(); close() }}>
+                  <Icon />{text}{selected && <Check className="tick" />}
+                </button>)}
+              <hr />
+              <button onClick={() => { go(cards[0]); close() }}><RotateCcw />Restart deck</button>
+            </>}
+          </Popup>
+        </div>
+      </div>
+      <div className={'stack' + (cards.length === 1 ? ' single' : '')}>
+        <div className={'scene' + (plain ? ' plain' : '') + (front ? '' : ' answer')}>
+          <button className={'face ' + size} onClick={flip} aria-label={text + '. Flip card'}
+            onTouchStart={e => {
+              const start = e.touches[0]
+              touch.current = { x: start.clientX, y: start.clientY }
+            }}
+            onTouchEnd={e => {
+              if (!touch.current) return
+              const end = e.changedTouches[0]
+              const dx = end.clientX - touch.current.x
+              if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - touch.current.y) * 2) move(dx < 0 ? 1 : -1)
+              touch.current = null
+            }}>
+            <span className="side">{front ? 'Front' : 'Back'}</span>
+            <span className="face-content" key={card.id + front} aria-live="polite">
+              <span className={'face-copy' + (animate ? ' flipping' : '')} dir="auto">{text}</span>
+              <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
+            </span>
+          </button>
+          <div className="scene-actions">
+            <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
+            <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
+            <StarButton active={card.starred} onClick={star} />
+          </div>
+        </div>
+      </div>
+      <div className="transport">
+        <button className="quiet" aria-label="All cards" title="All cards" onClick={() => { setFocus(false); onList() }}>
+          <Layers /><span>All cards</span>
+        </button>
+        <div className="pager">
+          <IconButton label="Previous card" className="round-btn" disabled={cards.length === 1} onClick={() => move(-1)}><ArrowLeft /></IconButton>
+          <span className="position" aria-live="polite"><b>{index + 1}</b><span>/</span>{cards.length}</span>
+          <IconButton label="Next card" className="round-btn forward" disabled={cards.length === 1} onClick={() => move(1)}><ArrowRight /></IconButton>
+        </div>
+        <button ref={focusButton} className="quiet focus-toggle" title={focus ? 'Exit focus' : 'Focus mode'}
+          aria-label={focus ? 'Exit focus' : 'Focus mode'} onClick={() => setFocus(!focus)}>
+          {focus ? <Minimize /> : <Maximize />}<span>{focus ? 'Exit focus' : 'Focus mode'}</span>
+        </button>
+      </div>
+      <div className="track" role="progressbar" aria-label="Card position" aria-valuenow={index + 1}
+        aria-valuemin={1} aria-valuemax={cards.length}>
+        <div style={{ width: (index + 1) * 100 / cards.length + '%' }} />
+      </div>
+      <div className="hints">
+        <span><kbd>Space</kbd> Flip</span>
+        <span><kbd>←</kbd><kbd>→</kbd> Navigate</span>
+        <span><kbd>S</kbd> Star</span>
+      </div>
+    </div>
+  </div>
+}
