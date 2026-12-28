@@ -23,6 +23,30 @@ function faceSize(text: string) {
   return text.length > 46 || text.includes('\n') ? 'medium' : ''
 }
 
+type Side = 'front' | 'back'
+type Departure = {
+  id: number
+  card: Card
+  side: Side
+  step: number
+  height: number
+  room: number
+}
+
+function CardFace({ card, side, plain, hidden, children }: {
+  card: Card, side: Side, plain: boolean, hidden?: boolean, children: ReactNode
+}) {
+  return <div inert={hidden} aria-hidden={hidden}
+    className={'scene ' + faceSize(card[side]) + (side === 'back' ? ' answer' : '') + (plain ? ' plain' : '')}>
+    <span className="side" aria-hidden="true">{side === 'front' ? 'Front' : 'Back'}</span>
+    <span className="face-content" aria-hidden="true">
+      <span className="face-copy" dir="auto">{card[side]}</span>
+      <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
+    </span>
+    <div className="scene-actions">{children}</div>
+  </div>
+}
+
 export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, children }: Props) {
   const [order, setOrder] = useState<string[] | null>(null)
   const [starred, setStarred] = useState(false)
@@ -32,6 +56,9 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
   const [revealed, setRevealed] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [animate, setAnimate] = useState(false)
+  const [departures, setDepartures] = useState<Departure[]>([])
+  const slideId = useRef(0)
+  const stack = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number, y: number } | null>(null)
   const tabNavigation = useRef(false)
   const focusButton = useRef<HTMLButtonElement>(null)
@@ -46,14 +73,22 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
   const visibleSide = front ? 'front' : 'back'
   const text = card[visibleSide]
 
-  function go(next: Card) {
+  function go(next: Card, step = 0) {
+    if (step && stack.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Keep the outgoing side above the live card, even on consecutive swipes.
+      const { height, left } = stack.current.getBoundingClientRect()
+      const leaving: Departure = { id: ++slideId.current, card, side: visibleSide, step, height, room: left }
+      setDepartures(previous => [leaving, ...previous])
+    } else {
+      setDepartures([])
+    }
     setAnimate(false)
     setRevealed(false)
     onMove(next)
   }
   function move(step: number) {
     if (cards.length === 1) return
-    go(cards[(index + step + cards.length) % cards.length])
+    go(cards[(index + step + cards.length) % cards.length], step)
   }
   function flip() {
     setAnimate(true)
@@ -180,7 +215,7 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
           </Popup>
         </div>
       </div>
-      <div className={'stack' + (cards.length === 1 ? ' single' : '')}>
+      <div ref={stack} className={'stack' + (cards.length === 1 ? ' single' : '')}>
         {/* Keep one stable hit target and keyboard focus while the card turns. */}
         <button className="face" onClick={flip} aria-label={text + '. Flip card'} aria-live="polite"
           onTouchStart={e => {
@@ -194,23 +229,28 @@ export function Study({ deck, position, onMove, onEdit, onStar, onList, notify, 
             if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - touch.current.y) * 2) move(dx < 0 ? 1 : -1)
             touch.current = null
           }} />
-        <div className={'flipper' + (front ? '' : ' turned') + (animate ? ' animated' : '')}>
+        <div key={card.id} className={'flipper' + (front ? '' : ' turned') + (animate ? ' animated' : '')}>
           {(['front', 'back'] as const).map(side => (
-            <div key={side} inert={side !== visibleSide} aria-hidden={side !== visibleSide}
-              className={'scene ' + faceSize(card[side]) + (side === 'back' ? ' answer' : '') + (plain ? ' plain' : '')}>
-              <span className="side" aria-hidden="true">{side === 'front' ? 'Front' : 'Back'}</span>
-              <span className="face-content" aria-hidden="true">
-                <span className="face-copy" dir="auto">{card[side]}</span>
-                <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
-              </span>
-              <div className="scene-actions">
-                <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
-                <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
-                <StarButton active={card.starred} onClick={star} />
-              </div>
-            </div>
+            <CardFace key={side} card={card} side={side} plain={plain} hidden={side !== visibleSide}>
+              <IconButton label={speaking ? 'Stop reading' : 'Read aloud'} onClick={speak}>{speaking ? <VolumeX /> : <Volume2 />}</IconButton>
+              <IconButton label="Edit card" onClick={() => onEdit(card)}><Pencil /></IconButton>
+              <StarButton active={card.starred} onClick={star} />
+            </CardFace>
           ))}
         </div>
+        {departures.map(item => (
+          <div key={item.id} className="slide-path"
+            style={{ height: item.height, marginInline: -item.room, paddingInline: item.room }}>
+            <div inert aria-hidden="true" className={'departing' + (item.step < 0 ? ' to-right' : '')}
+              onAnimationEnd={() => setDepartures(previous => previous.filter(d => d.id !== item.id))}>
+              <CardFace card={item.card} side={item.side} plain={plain}>
+                <span className="icon-btn"><Volume2 /></span>
+                <span className="icon-btn"><Pencil /></span>
+                <span className={'icon-btn' + (item.card.starred ? ' gold' : '')}><Star fill={item.card.starred ? 'currentColor' : 'none'} /></span>
+              </CardFace>
+            </div>
+          </div>
+        ))}
       </div>
       <div className="transport">
         <button className="quiet" aria-label="All cards" title="All cards" onClick={() => { setFocus(false); onList() }}>
