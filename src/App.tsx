@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { lazy, Suspense, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import {
   ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronDown, ClipboardCheck, CloudCheck, CloudOff, CloudUpload, Copy, Download, LoaderCircle,
   Ellipsis, FileUp, GalleryVerticalEnd, Layers, LibraryBig, ListChecks,
@@ -13,8 +13,10 @@ import { useLibrary, type SessionExpired, type Snapshot } from './useLibrary'
 import { Study } from './Study'
 import { Assessment } from './Assessment'
 import { Cards, Decks, Progress } from './Library'
-import { Confirm, CardEditor, DeckEditor, ImportDialog, Settings } from './Editors'
+import { Confirm, DeckEditor, ImportDialog, Settings } from './Editors'
 import { countCards, Cover, DeckItem, downloadBackup, IconButton, Popup } from './ui'
+
+const CardEditor = lazy(() => import('./CardEditor'))
 
 const pages = [
   { id: 'study', label: 'Study', Icon: BookOpen },
@@ -358,8 +360,10 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
       notify('Library restored')
     }}/>}
     {modal?.kind === 'deck' && <DeckEditor deck={modal.deck} onSave={saveDeck} onClose={close} />}
-    {modal?.kind === 'card' && <CardEditor card={modal.card} deck={deck} onClose={close}
-      onSave={(card, more) => saveCards([card], more)} onDelete={deletePrompt} onImport={() => setModal({ kind: 'import' })} />}
+    {modal?.kind === 'card' && <Suspense fallback={<div className="toast" role="status">Opening editor…</div>}>
+      <CardEditor card={modal.card} deck={deck} onClose={close}
+      onSave={(card, more) => saveCards([card], more)} onDelete={deletePrompt} onImport={() => setModal({ kind: 'import' })} />
+    </Suspense>}
     {modal?.kind === 'import' && <ImportDialog deck={deck} onSave={cards => saveCards(cards)} onClose={close} />}
     {modal?.kind === 'delete-card' && <Confirm title="Delete card?" action="Delete card" onClose={close}
       message={'This will permanently remove “' + modal.card.front + '” from ' + deck.title + '.'}

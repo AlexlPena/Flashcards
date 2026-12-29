@@ -1,0 +1,26 @@
+.card-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .14em;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  white-space: pre-wrap;
+  text-wrap: wrap;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.face-copy .card-lines, .as-prompt .card-lines { margin-inline: auto }
+.card-line {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: .45em;
+  align-items: baseline;
+}
+.card-marker {
+  min-width: .85em;
+  text-align: end;
+  white-space: nowrap;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}

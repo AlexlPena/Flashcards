@@ -45,7 +45,7 @@ dialog::backdrop { background: #18213f59; backdrop-filter: blur(4px) }
 }
 .dialog-in textarea { max-height: 35vh; min-height: 88px }
 .dialog-in :is(input,textarea)::placeholder, .search input::placeholder { color: #818ba2 }
-.dialog-in fieldset, .back-label { min-width: 0; margin-top: 20px; position: relative }
+.dialog-in fieldset { min-width: 0; margin-top: 20px; position: relative }
 .dialog-in .themes { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; margin-top: 9px }
 .themes button { padding: 5px; border: 2px solid transparent; border-radius: 17px }
 .themes button:hover { background: var(--page) }
@@ -58,7 +58,6 @@ dialog::backdrop { background: #18213f59; backdrop-filter: blur(4px) }
 .editor-deck strong { font-size: 14.5px; font-weight: 550; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .editor-deck .text-btn { margin-left: auto; margin-right: -5px; font-size: 14px; gap: 6px; padding-inline: 6px }
 .editor-deck svg { width: 17px; height: 17px }
-.back-label .swap { position: absolute; top: -9px; right: 0; border-radius: 9px; min-height: 32px; width: 32px }
 .swap svg { width: 17px; height: 17px }
 .dialog-in .success { color: #16764e; margin: 10px 0 -12px; font-size: 14px }
 .dialog-in [role=alert] { margin: 13px 0 0; color: #b0313f }
@@ -163,7 +162,7 @@ main .back { margin: -12px 0 20px -10px }
   border-radius: inherit;
 }
 .card-preview strong { font-weight: 620; color: var(--ink) }
-.card-preview span { padding: 3px 0 3px 24px; border-left: 1px solid var(--line) }
+.card-preview > span { padding: 3px 0 3px 24px; border-left: 1px solid var(--line) }
 .card-preview:hover strong { color: var(--primary) }
 .row-actions .icon-btn:last-child:hover { color: #ca3547; background: #fff0f2 }
 .row-actions svg { width: 17px; height: 17px }
@@ -202,7 +201,7 @@ main .back { margin: -12px 0 20px -10px }
   .stats > div { padding-inline: 18px }
   .stats strong { font-size: 25px }
   .card-preview { gap: 12px; padding: 20px }
-  .card-preview span { padding-left: 12px }
+  .card-preview > span { padding-left: 12px }
 }
 @media (max-width: 580px) {
   .dialog-in { padding: 20px }
@@ -225,7 +224,7 @@ main .back { margin: -12px 0 20px -10px }
   .page-title { margin-bottom: 22px }
   .card-row { flex-direction: column; align-items: stretch; padding: 0; gap: 0 }
   .card-preview { grid-template-columns: minmax(0,1fr); padding: 16px 17px 10px; gap: 9px }
-  .card-preview span { padding: 9px 0 0; border: 0; border-top: 1px solid var(--line) }
+  .card-preview > span { padding: 9px 0 0; border: 0; border-top: 1px solid var(--line) }
   .row-actions { justify-content: flex-end; margin: 0 8px 6px }
   .list-controls { gap: 6px; margin-bottom: 14px }
   .list-controls h2 { font-size: 16px }

@@ -62,7 +62,7 @@ test('save several cards, edit and delete them, retaining position and stars on 
   await expect(button(dialog, 'Save card')).toBeDisabled()
   await dialog.getByRole('textbox', { name: 'Back' }).fill('42')
   await button(dialog, 'Save & add another').click()
-  await expect(dialog.getByRole('textbox', { name: 'Front' })).toHaveValue('')
+  await expect(dialog.getByRole('textbox', { name: 'Front' })).toHaveText('')
   await writeCard(dialog, '36', '6 × 6')
   await button(dialog, 'Swap front and back').click()
   await button(dialog, 'Save card').click()

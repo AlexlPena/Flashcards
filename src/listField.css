@@ -1,0 +1,67 @@
+.list-field + .list-field { margin-top: 16px }
+.field-heading, .format-actions { display: flex; align-items: center }
+.field-heading { justify-content: space-between; margin-bottom: 6px; gap: 6px; font-weight: 660; font-size: 14px }
+.field-heading > span { flex: 1; cursor: text }
+.format-actions { gap: 3px }
+.format-actions .icon-btn { width: 34px; min-height: 32px; border-radius: 8px }
+.format-actions .icon-btn:disabled { opacity: .34 }
+.format-actions .icon-btn[aria-pressed=true] { color: var(--primary); background: var(--soft) }
+.format-actions .swap { margin-inline-start: 10px; position: relative }
+.format-actions .swap::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+}
+.list-field .ProseMirror {
+  display: block;
+  min-height: 98px;
+  max-height: max(136px, 31dvh);
+  overflow: auto;
+  resize: vertical;
+  cursor: text;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid #d8dfec;
+  border-radius: 12px;
+  font-weight: 420;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.list-field + .list-field .ProseMirror { min-height: 120px }
+.list-field .ProseMirror:focus {
+  border-color: var(--primary);
+  outline: 3px solid #4c60ff1a;
+  outline-offset: 0;
+}
+.list-field .ProseMirror:has(> p:only-child > br:only-child)::before {
+  content: attr(data-placeholder);
+  color: #818ba2;
+  position: absolute;
+  pointer-events: none;
+}
+.list-field .ProseMirror p {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  unicode-bidi: plaintext;
+}
+.list-field :is(ol, ul) { margin: 0; padding-inline-start: 1.7em }
+.list-field li { padding-inline-start: .18em }
+.list-field li::marker { color: #394878; font-weight: 600; font-variant-numeric: tabular-nums }
+.list-field ul { list-style: disc }
+.list-field ul ul { list-style: circle }
+.card-form .list-hint { font-size: 13px; margin: 10px 0 0 }
+.list-hint kbd { display: inline; padding: 0 4px; font-size: 13px; font-weight: 600; font-family: inherit; color: var(--ink) }
+.card-form .dialog-actions { margin-top: 22px }
+@media (max-width: 465px) {
+  .format-actions { gap: 0 }
+  .format-actions .icon-btn { width: clamp(34px, 9vw, 40px); min-height: 36px }
+  .list-field .ProseMirror { padding: 10px 12px; min-height: 88px; resize: none }
+  .list-field + .list-field .ProseMirror { min-height: 108px }
+  .list-field :is(ol, ul) { padding-inline-start: 1.35em }
+  .card-form .dialog-actions { margin-top: 16px }
+}

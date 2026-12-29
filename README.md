@@ -8,6 +8,12 @@ A personal study app built with React, TypeScript and Vite. Start with **New dec
 
 Written answers ignore capitalization, repeated spaces and differences between straight and curly apostrophes. Accents and punctuation still matter. The app uses written questions when no distinct multiple-choice alternatives exist.
 
+## Lists on cards
+
+On the front or back, select lines and use the bulleted or numbered list button. You can also type `-` then Space, or `1.` then Space, at the start of a line. Enter adds an item. Enter on an empty item exits the list. Tab nests an item under its predecessor and Shift+Tab brings it back out. The arrow buttons work with touch.
+
+Lists are saved as readable lines of text, so they survive deck downloads, backups and sync. Written answers can omit list markers. The words and their order still count.
+
 ## Account and sync
 
 Flashcards is a single-owner app. The Vercel functions check the Google ID token, a browser nonce, the verified email and the Google account's permanent subject ID. A signed, HTTP-only session lasts seven days. Sign out from **Settings**. Only the sign-in screen and application assets are public.

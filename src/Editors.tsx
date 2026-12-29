@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowDownUp, Cloud, Download, FileUp, Import, LogOut, Plus, Trash2, Upload } from 'lucide-react'
+import { Cloud, Download, FileUp, Import, LogOut, Upload } from 'lucide-react'
 import { readDeck } from './deckFile'
 import { parseBackup, parseCards, uid, type Card, type Deck, type Library } from './model'
-import { Cover, Dialog, IconButton, countCards, downloadBackup, themes } from './ui'
+import { Cover, Dialog, countCards, downloadBackup, themes } from './ui'
 
 type Close = { onClose: () => void }
 
@@ -29,60 +29,6 @@ export function DeckEditor({ deck, onSave, onClose }: Close & {
       <div className="dialog-actions">
         <button type="button" onClick={onClose} className="btn">Cancel</button>
         <button className="btn primary" disabled={!title.trim()}>{deck ? 'Save changes' : 'Create deck'}</button>
-      </div>
-    </form>
-  </Dialog>
-}
-
-export function CardEditor({ card, deck, onClose, onImport, onSave, onDelete }: Close & {
-  card?: Card, deck: Deck, onImport: () => void, onSave: (card: Card, more: boolean) => void, onDelete: (card: Card) => void
-}) {
-  const [front, setFront] = useState(card?.front || '')
-  const [back, setBack] = useState(card?.back || '')
-  const [saved, setSaved] = useState(0)
-  const field = useRef<HTMLTextAreaElement>(null)
-  const valid = !!front.trim() && !!back.trim()
-  const dirty = front !== (card?.front || '') || back !== (card?.back || '')
-  function dismiss() {
-    if (!dirty || window.confirm('Discard your changes to this card?')) onClose()
-  }
-  function submit(more: boolean) {
-    if (!valid) return
-    onSave({ id: card?.id || uid(), front: front.trim(), back: back.trim(), starred: card?.starred || false }, more)
-    if (more) {
-      setSaved(n => n + 1)
-      setFront('')
-      setBack('')
-      field.current?.focus()
-    }
-  }
-  return <Dialog title={card ? 'Edit card' : 'Add card'} onClose={dismiss} large>
-    <div className="editor-deck">
-      <Cover theme={deck.theme} /><strong>{deck.title}</strong>
-      {!card && <button className="text-btn" onClick={() => {
-        if (!dirty || window.confirm('Discard this draft and import a list of cards?')) onImport()
-      }}><Import />Import cards</button>}
-    </div>
-    <form onSubmit={e => { e.preventDefault(); submit(false) }}
-      onKeyDown={e => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-          e.preventDefault()
-          submit(!card && e.shiftKey)
-        }
-      }}>
-      <label>Front<textarea ref={field} data-initial required placeholder="Question or term" rows={3} dir="auto"
-        value={front} onChange={e => setFront(e.target.value)} /></label>
-      <div className="back-label">
-        <IconButton label="Swap front and back" className="swap" onClick={() => { setBack(front); setFront(back) }}><ArrowDownUp /></IconButton>
-        <label>Back<textarea required placeholder="Answer or definition" rows={4} dir="auto"
-          value={back} onChange={e => setBack(e.target.value)} /></label>
-      </div>
-      {saved > 0 && <p className="success" role="status">{countCards(saved)} saved. Ready for another.</p>}
-      <div className="dialog-actions">
-        {card && <IconButton label="Delete card" className="danger-text push-left" onClick={() => onDelete(card)}><Trash2 /></IconButton>}
-        {card ? <button type="button" className="btn" onClick={dismiss}>Cancel</button> :
-          <button type="button" className="btn" disabled={!valid} onClick={() => submit(true)}><Plus />Save & add another</button>}
-        <button className="btn primary" disabled={!valid}>{card ? 'Save changes' : 'Save card'}</button>
       </div>
     </form>
   </Dialog>

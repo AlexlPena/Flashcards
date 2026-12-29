@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChartNoAxesColumn, ChevronRight, Download, Layers, MoreHorizontal, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
+import { CardText } from './CardText'
 import { downloadDeck } from './deckFile'
 import type { Card, Deck, Library } from './model'
 import { Cover, IconButton, Popup, StarButton, countCards } from './ui'
@@ -69,7 +70,8 @@ export function Cards({ deck, onSelect, onStar, onEdit, onDelete }: {
     <div className="card-list">
       {cards.map(c => <div className="card-row" key={c.id}>
         <button className="card-preview" onClick={() => onSelect(c)} title="Study from this card">
-          <strong dir="auto">{c.front}</strong><span dir="auto">{c.back}</span>
+          <strong dir="auto"><CardText text={c.front} /></strong>
+          <span dir="auto"><CardText text={c.back} /></span>
         </button>
         <div className="row-actions">
           <StarButton active={c.starred} onClick={() => onStar(c)} />

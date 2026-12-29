@@ -4,6 +4,8 @@ import {
   ArrowLeft, ArrowRight, ArrowRightLeft, Check, Layers, Maximize, Minimize, Pencil,
   RotateCcw, RotateCw, Shuffle, SlidersHorizontal, Star, Volume2, VolumeX,
 } from 'lucide-react'
+import { CardText } from './CardText'
+import { parseCardLine } from './cardLists'
 import { shuffled } from './grading'
 import type { Card, Deck } from './model'
 import { IconButton, Popup, StarButton } from './ui'
@@ -21,7 +23,7 @@ type Props = {
 
 function faceSize(text: string) {
   if (text.length > 115 || text.split('\n').length > 3) return 'long'
-  return text.length > 46 || text.includes('\n') ? 'medium' : ''
+  return text.length > 46 || text.includes('\n') || parseCardLine(text) ? 'medium' : ''
 }
 
 type Side = 'front' | 'back'
@@ -42,7 +44,7 @@ function CardFace({ card, side, plain, hidden, children }: {
     className={'scene ' + faceSize(card[side]) + (side === 'back' ? ' answer' : '') + (plain ? ' plain' : '')}>
     <span className="side" aria-hidden="true">{side === 'front' ? 'Front' : 'Back'}</span>
     <span className="face-content" aria-hidden="true">
-      <span className="face-copy" dir="auto">{card[side]}</span>
+      <span className="face-copy" dir="auto"><CardText text={card[side]} /></span>
       <span className="flip-hint"><RotateCw /><span className="mouse-hint">Click to flip</span><span className="touch-hint">Tap to flip</span></span>
     </span>
     <div className="scene-actions">{children}</div>

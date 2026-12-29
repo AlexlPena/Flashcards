@@ -131,7 +131,7 @@
   font-weight: 550;
   gap: 14px;
 }
-.as-choices button span {
+.as-choices button > span:first-child {
   align-items: center;
   justify-content: center;
   display: flex;
@@ -145,14 +145,14 @@
   font-weight: 700;
 }
 .as-choices button:disabled { opacity: 1; }
-.as-choices button[aria-pressed=true] span { background: var(--primary); color: white; }
+.as-choices button[aria-pressed=true] > span:first-child { background: var(--primary); color: white; }
 .as-choices button.as-right-option, .as-choices button.as-wrong-option {
   color: var(--ok);
   background: #effbf6;
   border-color: currentColor;
 }
 .as-choices button.as-wrong-option { color: var(--wrong); background: #fff3f4; }
-.as-choices button:is(.as-right-option, .as-wrong-option) span { background: transparent; color: inherit; }
+.as-choices button:is(.as-right-option, .as-wrong-option) > span:first-child { background: transparent; color: inherit; }
 .as-panel .as-answer { width: 100%; display: block; resize: vertical; min-height: 74px; padding: 16px; }
 .as-answer:disabled { opacity: 1; background: var(--soft); }
 .as-feedback:not(:empty) { margin-top: 22px; }

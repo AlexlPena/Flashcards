@@ -60,3 +60,50 @@ test('a single possible answer falls back to written, and an empty deck has no q
   assert.deepEqual(makeQuestions(buildPool([], true), settings), [])
   assert.deepEqual(makeQuestions(buildPool([cards[1]], true), { ...settings, starredOnly: true }), [])
 })
+
+test('written list answers accept omitted markers but keep ordered content and accents', () => {
+  const back = 'Steps:\n1. Café\n  • Pick   beans\n  - Grind\n2. Brew'
+  const [q] = makeQuestions(buildPool([{ ...cards[0], back }], false), { ...settings, format: 'written' })
+  for (const response of [back, ' Steps:   CAFÉ  PICK beans Grind Brew ', 'Steps:\r\nCafé\r\nPick beans\r\nGrind\r\nBrew',
+    'Steps:\n• Café\nPick beans\nGrind\n• Brew', 'Steps: 1. Café • Pick beans - Grind 2. Brew']) {
+    assert.ok(isCorrect(q, response), response)
+  }
+  for (const response of ['Steps: Cafe Pick beans Grind Brew', 'Steps: Café Grind Pick beans Brew',
+    'Café Pick beans Grind Brew', 'Steps: Café Pick beans Brew', 'Steps: Café Pick beans Grind Brew Extra']) {
+    assert.ok(!isCorrect(q, response), response)
+  }
+})
+
+test('plain text, dates and negative values keep significant punctuation and numbers', () => {
+  for (const [answer, wrong] of [
+    ['Paris', '42. Paris'], ['Paris', '1. Paris'], ['Paris', '• Paris'],
+    ['42. Paris', 'Paris'], ['2024. Paris', 'Paris'], ['1. 2. 2024', '2. 2024'],
+    ['1. January 2024', 'January 2024'], ['-42', '42'], ['- 42', '42'], ['3.14', '14'],
+  ]) {
+    const [q] = makeQuestions(buildPool([{ ...cards[0], back: answer }], false), settings)
+    assert.ok(isCorrect(q, answer))
+    assert.ok(!isCorrect(q, wrong), answer + ' should reject ' + wrong)
+  }
+})
+
+test('reverse questions accept list formatting changes and preserve numbers inside each item', () => {
+  const front = '1. -42\n2. 3.14\n3. 2024. Paris'
+  const [q] = makeQuestions(buildPool([{ ...cards[0], front }], true), settings)
+  assert.ok(isCorrect(q, '-42 3.14 2024. Paris'))
+  assert.ok(!isCorrect(q, '42 3.14 2024. Paris'))
+  assert.ok(!isCorrect(q, '-42 3.14 Paris'))
+})
+
+test('choice distractors exclude equivalent lists, normalized plain answers and shared answers', () => {
+  const items = ['• A\n• B', '1. A\n2. B', 'a  b', 'Paris', 'Rome', 'London'].map((back, i) =>
+    ({ ...cards[0], id: String(i), front: i === 3 ? '0' : String(i), back }))
+  const questions = makeQuestions(buildPool(items, false), settings)
+  for (const q of questions) {
+    assert.ok(q.choices.length >= 2)
+    assert.deepEqual(q.choices.filter(text => isCorrect(q, text)), [q.answer])
+  }
+  assert.equal(questions[0].choices.length, 3)
+  assert.ok(isCorrect(questions[0], 'Paris'))
+  assert.ok(!isCorrect(questions[0], '1. Paris'))
+  for (const q of makeQuestions(buildPool(items.slice(0, 3), false), settings)) assert.deepEqual(q.choices, [])
+})

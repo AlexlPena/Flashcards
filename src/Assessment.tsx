@@ -3,6 +3,7 @@ import {
   ArrowLeft, Check, CircleCheck, CircleX, ListChecks, PenLine, RotateCcw,
   Shuffle, X,
 } from 'lucide-react'
+import { CardText } from './CardText'
 import type { Card, Deck, Result } from './model'
 import { uid } from './model'
 import { buildPool, isCorrect, makeQuestions, shuffled } from './grading'
@@ -137,9 +138,9 @@ function Summary({ mode, attempt, retry, reset, onExit }: {
               {correct ? <CircleCheck size={20} className="as-ok" aria-label="Correct" /> :
                 <CircleX size={20} className="as-wrong" aria-label="Incorrect" />}
               <div>
-                <strong>{question.prompt}</strong>
-                {!correct && <p className="as-wrong">{answers[i].trim() || 'Skipped'}</p>}
-                <p className="as-ok">{correct ? answers[i].trim() : question.answer}</p>
+                <strong><CardText text={question.prompt} /></strong>
+                {!correct && <p className="as-wrong"><CardText text={answers[i].trim() || 'Skipped'} /></p>}
+                <p className="as-ok"><CardText text={correct ? answers[i].trim() : question.answer} /></p>
               </div>
             </li>
           )
@@ -207,7 +208,7 @@ function Session({ mode, deck, onComplete, onExit, onRunningChange }: Props) {
         <span>{choice ? 'Multiple choice' : 'Written'}</span>
       </div>
       <div className="as-track"><div style={{ width: (index + 1) / questions.length * 100 + '%' }} /></div>
-      <h2 className="as-prompt" id="as-prompt" aria-live="polite">{current.prompt}</h2>
+      <h2 className="as-prompt" id="as-prompt" aria-live="polite"><CardText text={current.prompt} /></h2>
       {choice ? (
         <div className="as-choices" role="group" aria-labelledby="as-prompt" key={index}>
           {current.choices.map((text, i) => {
@@ -219,7 +220,7 @@ function Session({ mode, deck, onComplete, onExit, onRunningChange }: Props) {
                 className={right ? 'as-right-option' : wrong ? 'as-wrong-option' : ''}
                 onClick={() => respond(text, quiz)}>
                 <span aria-hidden>{right ? <Check size={18} /> : wrong ? <X size={18} /> : 'ABCD'[i]}</span>
-                {text}
+                <CardText text={text} />
               </button>
             )
           })}
@@ -241,7 +242,7 @@ function Session({ mode, deck, onComplete, onExit, onRunningChange }: Props) {
           <>
             <strong className="as-wrong"><CircleX size={20} aria-hidden />{answer.trim() ? 'Incorrect' : 'Skipped'}</strong>
             <p>Correct answer</p>
-            <b>{current.answer}</b>
+            <b><CardText text={current.answer} /></b>
           </>
         ))}
       </div>
