@@ -6,11 +6,11 @@ export default defineConfig(({ mode }) => {
   // Only Vite's server gets the unprefixed variables. No secrets enter the app bundle.
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    server: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } },
     plugins: [react(), {
       name: 'flashcards-local-api',
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
+          if (req.headers.host === 'localhost:5173') res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
           const route = req.url?.split('?')[0]
           if (route !== '/api/library' && route !== '/api/session') return next()
           if (!['localhost:5173', '127.0.0.1:5173'].includes(req.headers.host ?? '')) {

@@ -30,7 +30,7 @@ vercel env pull .env.local
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:5173/). Keep the dev server on loopback. The Vite middleware runs the same API handlers as production. A static file server alone cannot sign you in.
+Open [the local app](http://localhost:5173/). If you used [the previous address](http://127.0.0.1:5173/), visit it once in the same browser profile. It redirects to localhost and offers an import after you sign in. Keep the dev server on loopback. The Vite middleware runs the same API handlers as production. A static file server alone cannot sign you in.
 
 ### Configuring another instance
 

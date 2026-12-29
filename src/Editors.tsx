@@ -120,9 +120,9 @@ export function ImportDialog({ deck, onSave, onClose }: Close & { deck: Deck, on
   </Dialog>
 }
 
-export function Settings({ library, onRestore, onClose, email, saving, dirty, problem, onImport, onSignOut }: Close & {
+export function Settings({ library, onRestore, onClose, email, saving, dirty, problem, onImport, onPrevious, onSignOut }: Close & {
   library: Library, onRestore: (value: Library) => void, email: string, saving: boolean,
-  dirty: boolean, problem: boolean, onImport?: () => void, onSignOut: () => Promise<void>
+  dirty: boolean, problem: boolean, onImport?: () => void, onPrevious?: () => void, onSignOut: () => Promise<void>
 }) {
   const [leaving, setLeaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -149,10 +149,13 @@ export function Settings({ library, onRestore, onClose, email, saving, dirty, pr
       <button className="btn" disabled={saving || leaving} onClick={signOut}><LogOut />Sign out</button>
     </div>
     {failed && <p role="alert">Couldn’t sign out. Check your connection and try again.</p>}
-    {onImport && <>
+    {(onImport || onPrevious) && <>
       <h3>Browser library</h3>
       <p>Merge the cards and scores saved here before sign-in. Your browser copy stays intact.</p>
-      <button className="btn" onClick={onImport}><Import />Import from browser</button>
+      <div className="settings-actions">
+        {onImport && <button className="btn" onClick={onImport}><Import />Import from browser</button>}
+        {onPrevious && <button className="btn" onClick={onPrevious}><Import />Import from 127.0.0.1</button>}
+      </div>
     </>}
     <h3>Library backup</h3>
     <p>Download a copy of all your decks and scores or restore a previous backup.</p>

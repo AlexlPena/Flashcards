@@ -100,3 +100,24 @@ test('a save interrupted by expiry can resume exactly, including removing a star
   await expect(page.locator('header[data-sync="saved"]')).toBeVisible()
   expect(cloud.library.decks[0].cards[0].starred).toBe(false)
 })
+
+test('old local URL switches to localhost and only transfers its library on import', async ({ page, context, cloud, baseURL }) => {
+  test.skip(baseURL !== 'http://localhost:5173', 'Development origin compatibility')
+  const legacy = starterLibrary()
+  legacy.decks[0].title = 'Saved on the IP address'
+  const raw = JSON.stringify(legacy)
+  await context.addInitScript(([key, text]) => {
+    if (location.origin === 'http://127.0.0.1:5173' && location.pathname === '/') localStorage.setItem(key, text)
+  }, [STORAGE_KEY, raw])
+  await page.goto('http://127.0.0.1:5173/')
+  await page.waitForURL('http://localhost:5173/')
+  await expect(page.getByText('Bring in your browser cards?')).toBeVisible()
+  expect(cloud.version).toBeNull()
+  expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBeNull()
+  await page.getByRole('button', { name: 'Import from browser' }).click()
+  await expect(page.getByText('Browser library imported')).toBeVisible()
+  expect(cloud.library).toEqual(legacy)
+  const storage = await context.storageState()
+  const ip = storage.origins.find(o => o.origin === 'http://127.0.0.1:5173')
+  expect(ip?.localStorage.find(entry => entry.name === STORAGE_KEY)?.value).toBe(raw)
+})

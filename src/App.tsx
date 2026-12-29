@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import type { Card, Deck, Library } from './model'
 import { parseBackup, STORAGE_KEY, uid } from './model'
+import { hasPreviousLibrary, readPreviousLibrary } from './localImport'
 import { mergeLibraries } from './merge'
 import { useLibrary, type SessionExpired, type Snapshot } from './useLibrary'
 import { Study } from './Study'
@@ -53,7 +54,11 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
   const canResume = recovery && recovery.version === initial.version && library === initial.library
   const [browser] = useState(readBrowser)
   const legacy = browser && browser !== 'unreadable' ? browser.library : undefined
-  const [offer, setOffer] = useState(!!browser && browser !== 'unreadable' && browser.offer)
+  const previous = import.meta.env.DEV && hasPreviousLibrary()
+  const [offer, setOffer] = useState(() => {
+    if (legacy && browser && browser !== 'unreadable') return browser.offer
+    return previous && localStorage.getItem(promptKey) !== 'hidden'
+  })
   const [importing, setImporting] = useState(false)
   const [page, setPage] = useState<Page>(library.decks.length ? 'study' : 'decks')
   const [mode, setMode] = useState<Mode>('cards')
@@ -89,9 +94,17 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
     setOffer(false)
     try { localStorage.setItem(promptKey, 'hidden') } catch { /* Offer again next time. */ }
   }
-  function importBrowser() {
-    if (!legacy || !canLeave()) return
-    const merged = mergeLibraries(library, legacy)
+  async function importBrowser(usePrevious = false) {
+    if (!canLeave()) return
+    let source = legacy
+    if (import.meta.env.DEV && usePrevious) {
+      try { source = await readPreviousLibrary() } catch (e) {
+        window.alert(e instanceof Error ? e.message : 'Could not import the old library.')
+        return
+      }
+    }
+    if (!source) return
+    const merged = mergeLibraries(library, source)
     update(() => merged)
     setImporting(true)
     setOffer(false)
@@ -239,12 +252,12 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
       {browser === 'unreadable' && <div className="storage-warning" role="alert">
         Your saved library could not be opened in this browser. The original data is untouched. Account sync is still available.
       </div>}
-      {offer && legacy && !problem && !running && <div className="browser-import">
+      {offer && (legacy || previous) && !problem && !running && <div className="browser-import">
         <div><strong>Bring in your browser cards?</strong>
-          <p>Merge {countCards(legacy.decks.flatMap(d => d.cards).length)} and your scores into this account. The original copy stays here.</p>
+          <p>Merge {legacy ? countCards(legacy.decks.flatMap(d => d.cards).length) : 'the cards from 127.0.0.1'} and your scores into this account. The original copy stays here.</p>
         </div>
         <div><button className="btn" onClick={dismissOffer}>Later</button>
-          <button className="btn primary" onClick={importBrowser}>Import from browser</button></div>
+          <button className="btn primary" onClick={() => void importBrowser(!legacy)}>Import from browser</button></div>
       </div>}
       {page === 'decks' && <Decks library={library} choose={choose} onNew={newDeck}
         onEdit={d => setModal({ kind: 'deck', deck: d })} onDelete={d => setModal({ kind: 'delete-deck', deck: d })}
@@ -311,7 +324,8 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
       email={email} saving={saving} dirty={dirty} problem={!!problem} onSignOut={async () => {
         if (!canLeave() || (dirty && !window.confirm('Sign out and discard unsaved changes on this device?'))) return
         await onSignOut()
-      }} onImport={legacy && !problem ? importBrowser : undefined} onRestore={backup => {
+      }} onImport={legacy && !problem ? () => void importBrowser() : undefined}
+      onPrevious={previous && !problem ? () => void importBrowser(true) : undefined} onRestore={backup => {
       if (!canLeave()) return
       update(() => backup)
       navigate(backup.decks.length ? 'study' : 'decks')
