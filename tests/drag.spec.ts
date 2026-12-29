@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, reloadSaved, test } from './fixture'
 
 for (const touch of [false, true]) {
   test.describe(touch ? 'Phone touch' : 'Mouse', () => {
@@ -75,7 +75,7 @@ test('changing direction updates the preview and Escape cancels without flipping
   await page.mouse.up()
   await expect(page.locator('.dragging')).toHaveCount(0)
   await expect(face).toHaveAccessibleName(/Japan.*Flip card/)
-  await page.reload()
+  await reloadSaved(page)
   await expect(face).toHaveAccessibleName(/Japan.*Flip card/)
 })
 

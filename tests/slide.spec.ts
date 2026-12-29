@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixture'
 
 async function checkSlide(page: Page, direction: -1 | 1, outgoing: RegExp, incoming: RegExp) {
   const departing = page.locator('.stack .departing')

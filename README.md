@@ -2,28 +2,51 @@
 
 A personal study app built with React, TypeScript and Vite. Start with **New deck**, pick an icon, and write both sides of each card. The three included decks can be edited or deleted.
 
-- **Flashcards** lets you flip cards, shuffle a deck, star difficult cards and study either side first. Use **All cards** to search or edit the deck.
+- **Flashcards** lets you flip cards in 3D, drag them off the deck with a finger or mouse, shuffle a deck, star difficult cards and study either side first. Use **All cards** to search or edit the deck.
 - **Quiz** shows feedback immediately. **Test** lets you revise your answers before grading. Choose multiple choice, written answers or a mix. Both modes let you retry missed questions.
 - **Progress** shows distinct cards flipped and completed quiz and test scores. Each retry counts as its own attempt. Editing a card clears its review mark. Deleting a deck keeps past scores.
 
 Written answers ignore capitalization, repeated spaces and differences between straight and curly apostrophes. Accents and punctuation still matter. The app uses written questions when no distinct multiple-choice alternatives exist.
 
+## Account and sync
+
+Flashcards is a single-owner app. The Vercel functions check the Google ID token, a browser nonce, the verified email and the Google account's permanent subject ID. A signed, HTTP-only session lasts seven days. Sign out from **Settings**. Only the sign-in screen and application assets are public.
+
+The local app and production share one private Vercel Blob library. Decks, cards, stars, bookmarks, review times and completed results sync while online. Open the app on another device or reload it to get the latest version. If another device saved first, the app warns before overwriting anything. Download any unsaved changes before reloading. An unfinished quiz or test remains in the current tab.
+
+### Bring in older cards
+
+Sign in on the same device, site and browser profile where you studied. Choose **Import from browser** when prompted or find it later in **Settings**. Repeat on each site or device with an older library. The app leaves the old browser copy in place and only uploads it when you choose to import it. On a shared computer, clear that site's local storage yourself after verifying the import and downloading a backup.
+
+**Settings → Download backup** saves a JSON copy. **Restore backup** replaces the synced library on all devices after confirmation. Use the browser import for merging instead. Read aloud uses a local speech voice when available.
+
 ## Run locally
 
-Use Node.js 24 and npm. From the project folder run
+Use Node.js 24 and npm. For the linked project, pull the development variables from Vercel and run
 
 ```sh
 npm ci
+vercel env pull .env.local
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:5173/). No account, database, API key or environment variables are required. Keep using this same URL and browser profile to see your saved data.
+Open [the local app](http://127.0.0.1:5173/). Keep the dev server on loopback. The Vite middleware runs the same API handlers as production. A static file server alone cannot sign you in.
 
-## Cards and backups
+### Configuring another instance
 
-Cards, stars, positions and results stay in local storage for the current site and browser profile. The local app and a Vercel deployment have separate libraries. The site does not sync your cards or upload them to a server. Read aloud uses a local speech voice when available.
+Create a [Google web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) and allow the site's HTTPS origin and the local development origins. Set the production origin in `server/account.ts` for your deployment. Connect a private Vercel Blob store. Configure these server variables for production and development, keeping preview deployments isolated.
 
-Use **Settings → Download backup** before clearing browser data or switching sites or devices. On the other site use **Settings → Restore backup**. Restoring replaces that library after confirmation. Save a copy of it first if you need both.
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Web application client ID. No Google client secret required. |
+| `FLASHCARDS_OWNER_EMAIL` | Exact allowed Google email address |
+| `FLASHCARDS_OWNER_SUB` | The matching account's Google OpenID Connect subject ID |
+| `SESSION_SECRET` | Generate at least 32 random bytes separately per environment. Rotate to invalidate all sessions. |
+| `BLOB_READ_WRITE_TOKEN` | Vercel's private Blob connection token |
+
+Keep these in Vercel or the ignored `.env.local`. Never use a `VITE_` prefix. Requests fail closed if configuration is missing. The library API accepts JSON requests up to 4 MB.
+
+## Importing cards
 
 To append several cards to a deck, open **Deck options → Import cards**. Paste two spreadsheet columns or choose a CSV or TSV file. An optional header is supported.
 
@@ -52,7 +75,7 @@ npm run test:browser
 npm run build
 ```
 
-Browser tests run in isolated Playwright contexts with Google Chrome installed. Playwright starts the local server if needed. The production build is a static site in `dist/`. On Vercel use the Vite preset with `npm run build` and the `dist` output directory.
+Browser tests run in isolated Playwright contexts with Google Chrome installed. Playwright starts the local server if needed. The suites use simulated Google responses and in-memory libraries, with no writes to the owner's account. On Vercel use the Vite preset with `npm run build`, the `dist` output directory and the Node functions in `api/`.
 
 <details>
 <summary>Artwork</summary>

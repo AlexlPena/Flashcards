@@ -1,0 +1,62 @@
+.sign-in {
+  --landscape: clamp(36svh, 45vw, 100svh);
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  width: 100%;
+  margin: 0;
+  padding: 30px 18px max(56px, 15svh);
+  background:
+    linear-gradient(#a5daff, transparent 48%) center bottom / 100% var(--landscape) no-repeat,
+    url('/alpine.webp') 86% bottom / max(100%, 90svh) var(--landscape) no-repeat,
+    linear-gradient(#d3ecff, #a5daff) top / 100% calc(100% - var(--landscape) + 1px) no-repeat,
+    #a5daff;
+}
+.sign-in .stack {
+  width: min(100%, 426px);
+  min-width: 0;
+  box-shadow: 0 24px 52px #193e7624, 0 10px 20px #193e7614;
+}
+.sign-in-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(32px, 6svh, 48px) clamp(18px, 6vw, 50px) clamp(26px, 4svh, 34px);
+  text-align: center;
+  background: var(--surface);
+  box-shadow: 0 3px 8px #193e7610;
+  border: 1px solid #24396410;
+  border-radius: inherit;
+}
+.sign-in-card h1 {
+  margin: 10px 0;
+  font-size: clamp(32px, 7vw, 37px);
+  letter-spacing: -.055em;
+  font-weight: 790;
+}
+.sign-in-card p { max-width: 300px; text-wrap: balance; letter-spacing: -.01em }
+.sign-in-action {
+  width: min(100%, 300px);
+  min-height: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 30px 0 22px;
+}
+.sign-in-action [role=alert] { color: #b0313f; font-size: 14px }
+.google-button { width: 100% }
+.google-button:empty { height: 0; margin-bottom: -14px }
+.sign-in-private, .sign-in-loading { display: flex; align-items: center; gap: 7px; font-weight: 500 }
+.sign-in-private { font-size: 13px }
+.sign-in-private svg { width: 14px; height: 14px }
+.sign-in-loading svg { color: var(--primary); animation: sign-in-spin 900ms linear infinite }
+@keyframes sign-in-spin { to { transform: rotate(360deg) } }
+@media (max-height: 520px) {
+  .sign-in { padding-block: 18px 36px }
+  .sign-in-card { padding-block: 20px }
+  .sign-in-card img { width: 46px; height: 46px }
+  .sign-in-card h1 { margin-block: 6px; font-size: 30px }
+  .sign-in-action { margin-block: 16px }
+}

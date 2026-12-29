@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator } from './fixture'
 
 async function checkTurn(flipper: Locator, finalDirection: 1 | -1) {
   const turn = await flipper.evaluate(el => {

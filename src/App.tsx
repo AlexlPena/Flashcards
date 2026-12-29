@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import {
   ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronDown, ClipboardCheck, Copy,
   Ellipsis, FileUp, GalleryVerticalEnd, Layers, LibraryBig, ListChecks,
   Pencil, Plus, Settings as Gear, Trash2,
 } from 'lucide-react'
 import type { Card, Deck, Library } from './model'
-import { uid } from './model'
-import { useLibrary } from './useLibrary'
+import { parseBackup, STORAGE_KEY, uid } from './model'
+import { mergeLibraries } from './merge'
+import { useLibrary, type SessionExpired, type Snapshot } from './useLibrary'
 import { Study } from './Study'
 import { Assessment } from './Assessment'
 import { Cards, Decks, Progress } from './Library'
@@ -32,8 +33,28 @@ function replaceDeck(library: Library, deck: Deck) {
   return { ...library, decks: library.decks.map(d => d.id === deck.id ? deck : d) }
 }
 
-export function App() {
-  const { library, update, problem } = useLibrary()
+const promptKey = STORAGE_KEY + '.import-prompt'
+
+function readBrowser() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    return { library: parseBackup(raw), offer: localStorage.getItem(promptKey) !== 'hidden' }
+  } catch { return 'unreadable' as const }
+}
+
+export function App({ initial, email, onSignOut, onExpired, interrupted, snapshot }: {
+  snapshot: Ref<() => Snapshot | undefined>
+  initial: Snapshot, email: string, onSignOut: () => Promise<void>, onExpired: SessionExpired, interrupted?: Snapshot
+}) {
+  const { library, update, problem, retry, saving, dirty, pendingChanges } = useLibrary(initial, onExpired)
+  const [recovery, setRecovery] = useState(interrupted)
+  useImperativeHandle(snapshot, () => () => pendingChanges() ?? recovery, [pendingChanges, recovery])
+  const canResume = recovery && recovery.version === initial.version && library === initial.library
+  const [browser] = useState(readBrowser)
+  const legacy = browser && browser !== 'unreadable' ? browser.library : undefined
+  const [offer, setOffer] = useState(!!browser && browser !== 'unreadable' && browser.offer)
+  const [importing, setImporting] = useState(false)
   const [page, setPage] = useState<Page>(library.decks.length ? 'study' : 'decks')
   const [mode, setMode] = useState<Mode>('cards')
   const [modal, setModal] = useState<Modal>()
@@ -64,6 +85,26 @@ export function App() {
     setSession(n => n + 1)
     window.scrollTo({ top: 0 })
   }
+  function dismissOffer() {
+    setOffer(false)
+    try { localStorage.setItem(promptKey, 'hidden') } catch { /* Offer again next time. */ }
+  }
+  function importBrowser() {
+    if (!legacy || !canLeave()) return
+    const merged = mergeLibraries(library, legacy)
+    update(() => merged)
+    setImporting(true)
+    setOffer(false)
+    close()
+    navigate(merged.decks.length ? 'study' : 'decks')
+  }
+  useEffect(() => {
+    if (importing && !dirty && !problem) {
+      setImporting(false)
+      dismissOffer()
+      notify('Browser library imported')
+    }
+  }, [importing, dirty, problem])
   function choose(d: Deck, list = false) {
     if (!canLeave()) return
     update(lib => ({ ...lib, activeId: d.id }))
@@ -156,7 +197,7 @@ export function App() {
   </div>
 
   return <>
-    <header>
+    <header data-sync={problem || (dirty ? 'saving' : 'saved')}>
       <div className="header-inner">
         <button className="brand" aria-label="Flashcards home"
           onClick={() => { if (canLeave()) navigate(deck ? 'study' : 'decks') }}>
@@ -176,11 +217,34 @@ export function App() {
       </div>
     </header>
     <main>
+      {recovery && <div className="storage-warning" role="alert">
+        Your session ended before your last changes synced.{' '}
+        <button onClick={() => downloadBackup(JSON.stringify(recovery.library))}>Download unsaved changes</button>
+        {' '}or{' '}
+        <button onClick={() => {
+          if (!canLeave()) return
+          const merged = canResume ? recovery.library : mergeLibraries(library, recovery.library)
+          update(() => merged)
+          setRecovery(undefined)
+          navigate(merged.decks.length ? 'study' : 'decks')
+        }} disabled={!!problem}>{canResume ? 'Resume save' : 'Merge changes'}</button>
+        {' · '}<button onClick={() => setRecovery(undefined)}>Dismiss</button>
+      </div>}
       {problem && <div className="storage-warning" role="alert">
-        {problem === 'conflict' ? 'Another tab changed this library. Reload to use its changes.' :
-          problem === 'read' ? 'Your saved library could not be opened. Your original data is untouched.' :
-            'Your browser could not save the latest changes. Check your available storage.'}
-        {' '}Changes here are temporary. <button onClick={() => downloadBackup(JSON.stringify(library))}>Download a backup</button>
+        {problem === 'conflict' ? <>Your library changed on another device or tab. {dirty && 'Download your unsaved changes before reloading. '}
+          <button onClick={() => window.location.reload()}>Reload library</button></> :
+          <>Your latest changes haven’t synced. <button onClick={retry}>Retry save</button></>}
+        {dirty && <> · <button onClick={() => downloadBackup(JSON.stringify(library))}>Download a backup</button></>}
+      </div>}
+      {browser === 'unreadable' && <div className="storage-warning" role="alert">
+        Your saved library could not be opened in this browser. The original data is untouched. Account sync is still available.
+      </div>}
+      {offer && legacy && !problem && !running && <div className="browser-import">
+        <div><strong>Bring in your browser cards?</strong>
+          <p>Merge {countCards(legacy.decks.flatMap(d => d.cards).length)} and your scores into this account. The original copy stays here.</p>
+        </div>
+        <div><button className="btn" onClick={dismissOffer}>Later</button>
+          <button className="btn primary" onClick={importBrowser}>Import from browser</button></div>
       </div>}
       {page === 'decks' && <Decks library={library} choose={choose} onNew={newDeck}
         onEdit={d => setModal({ kind: 'deck', deck: d })} onDelete={d => setModal({ kind: 'delete-deck', deck: d })}
@@ -243,9 +307,13 @@ export function App() {
           </>}
       </>}
     </main>
-    {modal?.kind === 'settings' && <Settings library={library} onClose={close} onRestore={backup => {
+    {modal?.kind === 'settings' && <Settings library={library} onClose={close}
+      email={email} saving={saving} dirty={dirty} problem={!!problem} onSignOut={async () => {
+        if (!canLeave() || (dirty && !window.confirm('Sign out and discard unsaved changes on this device?'))) return
+        await onSignOut()
+      }} onImport={legacy && !problem ? importBrowser : undefined} onRestore={backup => {
       if (!canLeave()) return
-      update(() => backup, true)
+      update(() => backup)
       navigate(backup.decks.length ? 'study' : 'decks')
       close()
       notify('Library restored')

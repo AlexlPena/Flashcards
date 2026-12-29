@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowDownUp, Download, FileUp, Import, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowDownUp, Cloud, Download, FileUp, Import, LogOut, Plus, Trash2, Upload } from 'lucide-react'
 import { parseBackup, parseCards, uid, type Card, type Deck, type Library } from './model'
 import { Cover, Dialog, IconButton, countCards, downloadBackup, themes } from './ui'
 
@@ -120,25 +120,45 @@ export function ImportDialog({ deck, onSave, onClose }: Close & { deck: Deck, on
   </Dialog>
 }
 
-export function Settings({ library, onRestore, onClose }: Close & {
-  library: Library, onRestore: (value: Library) => void
+export function Settings({ library, onRestore, onClose, email, saving, dirty, problem, onImport, onSignOut }: Close & {
+  library: Library, onRestore: (value: Library) => void, email: string, saving: boolean,
+  dirty: boolean, problem: boolean, onImport?: () => void, onSignOut: () => Promise<void>
 }) {
+  const [leaving, setLeaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function signOut() {
+    setLeaving(true)
+    setFailed(false)
+    try { await onSignOut() } catch { setFailed(true) } finally { setLeaving(false) }
+  }
   const [error, setError] = useState('')
   const [backup, setBackup] = useState<Library>()
   const picker = useRef<HTMLInputElement>(null)
   if (backup) return <Dialog title="Replace your library?" onClose={onClose}>
-    <p>This backup contains {backup.decks.length} decks, {countCards(backup.decks.flatMap(d => d.cards).length)} and {backup.results.length} results. Restoring replaces all decks and progress in this browser.</p>
+    <p>This backup contains {backup.decks.length} decks, {countCards(backup.decks.flatMap(d => d.cards).length)} and {backup.results.length} results. Restoring replaces all decks and progress on every device signed into this account.</p>
     <div className="dialog-actions">
       <button className="btn" onClick={() => setBackup(undefined)}>Cancel</button>
       <button className="btn primary" onClick={() => onRestore(backup)}>Restore backup</button>
     </div>
   </Dialog>
   return <Dialog title="Settings" onClose={onClose}>
+    <div className="account-row">
+      <div><strong>{email}</strong>
+        <p><Cloud />{saving ? 'Saving…' : problem && dirty ? 'Changes not synced' : problem ? 'Reload to sync' : 'Synced'}</p>
+      </div>
+      <button className="btn" disabled={saving || leaving} onClick={signOut}><LogOut />Sign out</button>
+    </div>
+    {failed && <p role="alert">Couldn’t sign out. Check your connection and try again.</p>}
+    {onImport && <>
+      <h3>Browser library</h3>
+      <p>Merge the cards and scores saved here before sign-in. Your browser copy stays intact.</p>
+      <button className="btn" onClick={onImport}><Import />Import from browser</button>
+    </>}
     <h3>Library backup</h3>
-    <p>Cards and progress are saved in this browser on this site. Download a backup before clearing browser data or moving to another device.</p>
+    <p>Download a copy of all your decks and scores or restore a previous backup.</p>
     <div className="settings-actions">
       <button className="btn" onClick={() => downloadBackup(JSON.stringify(library))}><Download />Download backup</button>
-      <button className="btn" onClick={() => picker.current?.click()}><Upload />Restore backup</button>
+      <button className="btn" disabled={problem} onClick={() => picker.current?.click()}><Upload />Restore backup</button>
     </div>
     <input ref={picker} type="file" accept=".json,application/json" hidden onChange={async e => {
       const file = e.target.files?.[0]

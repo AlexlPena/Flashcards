@@ -250,3 +250,21 @@ main .back { margin: -12px 0 20px -10px }
   .dialog-actions .btn { font-size: 13px; padding-inline: 8px }
   .dialog-in { padding: 17px }
 }
+.account-row, .browser-import, .browser-import > div:last-child, .account-row p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.account-row, .browser-import {
+  background: var(--soft);
+  border-radius: 15px;
+  padding: 16px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.browser-import { margin-bottom: 24px; padding: 16px 20px }
+.browser-import p { margin-top: 4px; font-size: 14px }
+.account-row p { font-size: 13px; gap: 5px; margin: 4px 0 0; color: var(--primary) }
+.account-row svg { width: 17px; height: 17px }
+.account-row .btn, .browser-import .btn { font-size: 14px; padding-inline: 12px }

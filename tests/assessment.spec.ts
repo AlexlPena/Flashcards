@@ -1,7 +1,4 @@
-import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import { STORAGE_KEY } from '../src/model'
-import type { Library } from '../src/model'
+import { expect, reloadSaved, test, type Page } from './fixture'
 
 async function setup(page: Page, mode: 'Quiz' | 'Test', count: number) {
   await page.goto('/')
@@ -12,7 +9,7 @@ async function setup(page: Page, mode: 'Quiz' | 'Test', count: number) {
   return panel
 }
 
-test('quiz grades immediately, retries only misses and saves both scores', async ({ page }) => {
+test('quiz grades immediately, retries only misses and saves both scores', async ({ page, cloud }) => {
   const quiz = await setup(page, 'Quiz', 2)
   await quiz.getByRole('button', { name: 'Start quiz' }).click()
   await expect(quiz.getByRole('heading')).toContainText('Japan')
@@ -34,11 +31,8 @@ test('quiz grades immediately, retries only misses and saves both scores', async
   await quiz.getByRole('button', { name: 'See results' }).click()
   await expect(quiz.getByRole('status')).toContainText('100%')
   await expect(quiz.getByRole('button', { name: /Retry missed/ })).toHaveCount(0)
-  await page.reload()
-  const results = await page.evaluate(key => {
-    const library: Library = JSON.parse(localStorage.getItem(key)!)
-    return library.results.map(({ mode, total, correct }) => ({ mode, total, correct }))
-  }, STORAGE_KEY)
+  await reloadSaved(page)
+  const results = cloud.library.results.map(({ mode, total, correct }) => ({ mode, total, correct }))
   expect(results).toHaveLength(2)
   expect(results).toEqual(expect.arrayContaining([
     { mode: 'quiz', total: 2, correct: 1 },

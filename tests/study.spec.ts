@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, reloadSaved, test, type Page } from './fixture'
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
@@ -18,7 +18,7 @@ test('flip with mouse or keyboard, resume a deck and review progress', async ({ 
   await page.keyboard.press('Escape')
   await button(page, 'Progress').click()
   await expect(page.getByText('2 / 52')).toBeVisible()
-  await page.reload()
+  await reloadSaved(page)
   await expect(button(page, 'What is the capital of France?. Flip card')).toBeVisible()
   await page.keyboard.press('ArrowLeft')
   await expect(button(page, 'What is the capital of Japan?. Flip card')).toBeVisible()
