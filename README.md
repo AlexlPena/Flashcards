@@ -14,6 +14,12 @@ Flashcards is a single-owner app. The Vercel functions check the Google ID token
 
 The local app and production share one private Vercel Blob library. Decks, cards, stars, bookmarks, review times and completed results sync while online. Open the app on another device or reload it to get the latest version. If another device saved first, the app warns before overwriting anything. Download any unsaved changes before reloading. An unfinished quiz or test remains in the current tab.
 
+### Saving your decks
+
+Deck and card edits, stars and completed scores save immediately. To conserve the [Vercel Hobby storage allowance](https://vercel.com/docs/vercel-blob/usage-and-pricing), study progress and deck selection save together after 15 seconds of inactivity, after 90 seconds of continuous study, or when the page is hidden. Use **Save now** (the upload cloud on small screens) to sync pending progress earlier. Wait for the checkmarked cloud before closing the app.
+
+Choose **Download deck** from the cloud menu or the deck's options for a single `.flashcards.json` file. Use **Settings → Import deck** to add the file as a new deck without changing the others. This includes cards and stars. Use **Download backup** for a full library with scores and positions. Downloaded files are readable without signing in, so keep them somewhere private.
+
 ### Bring in older cards
 
 Sign in on the same device, site and browser profile where you studied. Choose **Import from browser** when prompted or find it later in **Settings**. Repeat on each site or device with an older library. The app leaves the old browser copy in place and only uploads it when you choose to import it. On a shared computer, clear that site's local storage yourself after verifying the import and downloading a backup.

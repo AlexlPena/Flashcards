@@ -1,0 +1,66 @@
+import { expect, reloadSaved, test } from './fixture'
+
+test('study activity is batched, Save now flushes once and a deck edit saves immediately', async ({ page, cloud }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('What is the capital of Japan?. Flip card').click()
+  await button('Next card').click()
+  await button('What is the capital of France?. Flip card').click()
+  await button('Next card').click()
+  await expect(button('Save now')).toBeVisible()
+  expect(cloud.version).toBeNull()
+  await button('Save now').click()
+  await expect(button('Saved, save options')).toBeVisible()
+  expect(cloud.version).toBe('"v1"')
+  expect(Object.keys(cloud.library.seen)).toHaveLength(2)
+  expect(cloud.library.positions.globe).toBe('globe-2')
+  await button('Next card').click()
+  await button('Deck options').click()
+  await button('Edit deck').click()
+  await page.getByLabel('Deck name').fill('Geography')
+  await page.getByRole('dialog').getByRole('button', { name: /Save/ }).click()
+  await expect(button('Saved, save options')).toBeVisible()
+  expect(cloud.library.decks[0].title).toBe('Geography')
+  expect(cloud.library.positions.globe).toBe('globe-3')
+  expect(cloud.version).toBe('"v2"')
+})
+
+test('download a single deck and import it as a fresh copy without replacing anything', async ({ page, cloud }, info) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await button('Star card').click()
+  await button('Saved, save options').click()
+  await expect(page.getByText('All decks saved to your account.')).toBeVisible()
+  const downloading = page.waitForEvent('download')
+  await button('Download deck').click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('World-Capitals.flashcards.json')
+  const path = info.outputPath(file.suggestedFilename())
+  await file.saveAs(path)
+  await button('Settings').click()
+  const choosing = page.waitForEvent('filechooser')
+  await button('Import deck').click()
+  await (await choosing).setFiles(path)
+  await expect(button('World Capitals (imported), switch deck')).toBeVisible()
+  await reloadSaved(page)
+  await expect(button('Unstar card')).toBeVisible()
+  expect(cloud.library.decks).toHaveLength(4)
+  expect(cloud.library.decks[0].cards).toHaveLength(24)
+  expect(cloud.library.decks[0].id).not.toEqual(cloud.library.decks[1].id)
+  expect(cloud.library.decks[1].title).toBe('World Capitals')
+})
+
+test('save controls fit phone and tablet screens', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Saved, save options' })).toBeVisible()
+  for (const width of [320, 375, 390, 430, 768, 960, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 830 })
+    const metrics = await page.locator('.header-inner').evaluate(header => {
+      const [brand, nav, actions] = Array.from(header.children).map(el => el.getBoundingClientRect())
+      return { width: header.scrollWidth, gap: Math.round(actions.left - (nav.top >= brand.bottom ? brand.right : nav.right)) }
+    })
+    expect(metrics.width, 'width ' + width).toBeLessThanOrEqual(width)
+    expect(metrics.gap, 'header gap at ' + width).toBeGreaterThanOrEqual(0)
+  }
+})

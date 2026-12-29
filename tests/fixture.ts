@@ -37,6 +37,9 @@ export const test = base.extend<{ cloud: Cloud }>({
 })
 
 export async function reloadSaved(page: Page) {
+  if (await page.locator('header[data-sync="queued"]').count()) {
+    await page.getByRole('button', { name: 'Save now' }).click()
+  }
   await expect(page.locator('header[data-sync="saved"]')).toBeVisible()
   await page.reload()
   await expect(page.locator('header[data-sync="saved"]')).toBeVisible()

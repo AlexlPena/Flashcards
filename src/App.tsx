@@ -1,12 +1,13 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import {
-  ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronDown, ClipboardCheck, Copy,
+  ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronDown, ClipboardCheck, CloudCheck, CloudOff, CloudUpload, Copy, Download, LoaderCircle,
   Ellipsis, FileUp, GalleryVerticalEnd, Layers, LibraryBig, ListChecks,
   Pencil, Plus, Settings as Gear, Trash2,
 } from 'lucide-react'
 import type { Card, Deck, Library } from './model'
 import { parseBackup, STORAGE_KEY, uid } from './model'
 import { hasPreviousLibrary, readPreviousLibrary } from './localImport'
+import { downloadDeck } from './deckFile'
 import { mergeLibraries } from './merge'
 import { useLibrary, type SessionExpired, type Snapshot } from './useLibrary'
 import { Study } from './Study'
@@ -48,7 +49,7 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
   snapshot: Ref<() => Snapshot | undefined>
   initial: Snapshot, email: string, onSignOut: () => Promise<void>, onExpired: SessionExpired, interrupted?: Snapshot
 }) {
-  const { library, update, problem, retry, saving, dirty, pendingChanges } = useLibrary(initial, onExpired)
+  const { library, update, problem, retry, saving, dirty, queued, pendingChanges } = useLibrary(initial, onExpired)
   const [recovery, setRecovery] = useState(interrupted)
   useImperativeHandle(snapshot, () => () => pendingChanges() ?? recovery, [pendingChanges, recovery])
   const canResume = recovery && recovery.version === initial.version && library === initial.library
@@ -120,7 +121,7 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
   }, [importing, dirty, problem])
   function choose(d: Deck, list = false) {
     if (!canLeave()) return
-    update(lib => ({ ...lib, activeId: d.id }))
+    update(lib => lib.activeId === d.id ? lib : { ...lib, activeId: d.id }, 'progress')
     navigate(list ? 'list' : 'study')
   }
   function saveDeck(d: Deck) {
@@ -138,6 +139,14 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
       } else setModal({ kind: 'card' })
     }
   }
+  function importDeck(d: Deck) {
+    if (!canLeave()) return
+    const title = library.decks.some(other => other.title === d.title) ? d.title + ' (imported)' : d.title
+    update(lib => ({ ...lib, decks: [{ ...d, title }, ...lib.decks], activeId: d.id }))
+    close()
+    navigate('study')
+    notify('Deck imported')
+  }
   function deleteDeck(d: Deck) {
     const decks = library.decks.filter(x => x.id !== d.id)
     const activeId = d.id === library.activeId ? decks[0]?.id || '' : library.activeId
@@ -154,7 +163,7 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
   }
   function move(c: Card, revealed = false) {
     update(lib => ({ ...lib, positions: { ...lib.positions, [deck.id]: c.id },
-      seen: revealed ? { ...lib.seen, [c.id]: Date.now() } : lib.seen }))
+      seen: revealed ? { ...lib.seen, [c.id]: Date.now() } : lib.seen }), 'progress')
   }
   function star(c: Card) {
     update(lib => replaceDeck(lib, { ...deck, cards: deck.cards.map(x =>
@@ -210,7 +219,7 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
   </div>
 
   return <>
-    <header data-sync={problem || (dirty ? 'saving' : 'saved')}>
+    <header data-sync={problem || (queued ? 'queued' : dirty ? 'saving' : 'saved')}>
       <div className="header-inner">
         <button className="brand" aria-label="Flashcards home"
           onClick={() => { if (canLeave()) navigate(deck ? 'study' : 'decks') }}>
@@ -224,7 +233,20 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
             }}><Icon />{label}</button>)}
         </nav>
         <div className="header-actions">
-          <button className="btn primary" onClick={newDeck}><Plus />New deck</button>
+          <button className="btn primary" aria-label="New deck" onClick={newDeck}><Plus /><span>New deck</span></button>
+          {saving ? <button className="save-state" disabled aria-label="Saving"><LoaderCircle /><span>Saving…</span></button> :
+            queued || problem === 'write' ? <button className="save-state accent" aria-label="Save now"
+              title="Save now" onClick={retry}><CloudUpload /><span>Save now</span></button> :
+              <Popup button={props => <button className="save-state" {...props}
+                aria-label={problem ? 'Sync conflict, save options' : 'Saved, save options'} title="Save options">
+                {problem ? <CloudOff /> : <CloudCheck />}<span>{problem ? 'Conflict' : 'Saved'}</span>
+              </button>}>
+                {dismiss => <>
+                  <p>{problem ? 'Download a copy before reloading.' : 'All decks saved to your account.'}</p>
+                  {deck && <button onClick={() => { dismiss(); downloadDeck(deck) }}><Download />Download deck</button>}
+                  <button onClick={() => { dismiss(); downloadBackup(JSON.stringify(library)) }}><Download />Download backup</button>
+                </>}
+              </Popup>}
           <IconButton label="Settings" className="settings" onClick={() => setModal({ kind: 'settings' })}><Gear /></IconButton>
         </div>
       </div>
@@ -285,6 +307,7 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
               {dismiss => <>
                 <button onClick={() => { dismiss(); navigate('list') }}><Layers />All cards ({deck.cards.length})</button>
                 <button onClick={() => { dismiss(); setModal({ kind: 'import' }) }}><FileUp />Import cards</button>
+                <button onClick={() => { dismiss(); downloadDeck(deck) }}><Download />Download deck</button>
                 <hr />
                 <button onClick={() => { dismiss(); setModal({ kind: 'deck', deck }) }}><Pencil />Edit deck</button>
                 <button onClick={() => {
@@ -321,8 +344,10 @@ export function App({ initial, email, onSignOut, onExpired, interrupted, snapsho
       </>}
     </main>
     {modal?.kind === 'settings' && <Settings library={library} onClose={close}
-      email={email} saving={saving} dirty={dirty} problem={!!problem} onSignOut={async () => {
-        if (!canLeave() || (dirty && !window.confirm('Sign out and discard unsaved changes on this device?'))) return
+      email={email} saving={saving} dirty={dirty} problem={!!problem} onDeckImport={importDeck} onSignOut={async () => {
+        if (!canLeave()) return
+        if (queued) await retry()
+        if (pendingChanges() && !window.confirm('Sign out and discard unsaved changes on this device?')) return
         await onSignOut()
       }} onImport={legacy && !problem ? () => void importBrowser() : undefined}
       onPrevious={previous && !problem ? () => void importBrowser(true) : undefined} onRestore={backup => {

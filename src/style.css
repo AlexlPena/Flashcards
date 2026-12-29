@@ -113,7 +113,7 @@ nav button[aria-current]::after {
   height: 3px;
   border-radius: 3px 3px 0 0;
 }
-.header-actions { justify-self: end; gap: 18px }
+.header-actions { justify-self: end; gap: 12px }
 .header-actions .primary { padding: 0 17px 0 14px }
 .settings svg { width: 22px; height: 22px }
 main { width: min(920px, 100% - 64px); margin: clamp(32px,5.8vh,64px) auto 58px }
@@ -464,7 +464,6 @@ kbd {
 @media (max-width: 950px) {
   .header-inner { padding-inline: 24px }
   nav { gap: 18px }
-  .header-actions { gap: 10px }
   .brand { font-size: 22px; gap: 7px }
   .brand img { width: 37px; height: 37px }
   .face-copy { font-size: clamp(24px, 3.6vw, 36px) }
@@ -578,4 +577,43 @@ kbd {
   .slide-path { display: none }
   .flipper.dragging { rotate: none }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
+
+.header-actions > .popup { flex: none }
+.header-actions .menu p { margin: 6px 12px 8px; font-size: 13px; max-width: 178px }
+.save-state {
+  width: 98px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.save-state:enabled:hover, .save-state[aria-expanded=true] { background: var(--soft); color: var(--primary) }
+.save-state.accent { color: var(--primary); background: var(--soft) }
+.save-state:disabled { opacity: 1 }
+.save-state:disabled svg { animation: save-spin 1s linear infinite }
+@keyframes save-spin { to { transform: rotate(360deg) } }
+@media (max-width: 1080px) {
+  .header-actions { gap: 6px }
+  .save-state { width: 38px }
+  .save-state span { display: none }
+  .save-state svg { width: 21px; height: 21px }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .header-inner { grid-template-columns: auto 1fr auto }
+  nav { justify-self: center }
+}
+@media (max-width: 369px) {
+  .header-actions .primary span { display: none }
+  .header-actions .btn.primary { padding: 0; width: 38px }
+  .header-actions { gap: 4px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .save-state:disabled svg { animation: none }
 }

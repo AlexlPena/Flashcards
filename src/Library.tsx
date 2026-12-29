@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChartNoAxesColumn, ChevronRight, Layers, MoreHorizontal, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronRight, Download, Layers, MoreHorizontal, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
+import { downloadDeck } from './deckFile'
 import type { Card, Deck, Library } from './model'
 import { Cover, IconButton, Popup, StarButton, countCards } from './ui'
 
@@ -38,6 +39,7 @@ export function Decks({ library, choose, onNew, onEdit, onDelete, onList }: Deck
             {close => <>
               <button onClick={() => { close(); onList(d) }}><Layers />All cards</button>
               <button onClick={() => { close(); onEdit(d) }}><Pencil />Edit deck</button>
+              <button onClick={() => { close(); downloadDeck(d) }}><Download />Download deck</button>
               <button className="danger-text" onClick={() => { close(); onDelete(d) }}><Trash2 />Delete deck</button>
             </>}
           </Popup>

@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ArrowDownUp, Cloud, Download, FileUp, Import, LogOut, Plus, Trash2, Upload } from 'lucide-react'
+import { readDeck } from './deckFile'
 import { parseBackup, parseCards, uid, type Card, type Deck, type Library } from './model'
 import { Cover, Dialog, IconButton, countCards, downloadBackup, themes } from './ui'
 
@@ -120,10 +121,12 @@ export function ImportDialog({ deck, onSave, onClose }: Close & { deck: Deck, on
   </Dialog>
 }
 
-export function Settings({ library, onRestore, onClose, email, saving, dirty, problem, onImport, onPrevious, onSignOut }: Close & {
+export function Settings({ library, onRestore, onClose, email, saving, dirty, problem, onImport, onPrevious, onDeckImport, onSignOut }: Close & {
+  onDeckImport: (deck: Deck) => void
   library: Library, onRestore: (value: Library) => void, email: string, saving: boolean,
   dirty: boolean, problem: boolean, onImport?: () => void, onPrevious?: () => void, onSignOut: () => Promise<void>
 }) {
+  const deckPicker = useRef<HTMLInputElement>(null)
   const [leaving, setLeaving] = useState(false)
   const [failed, setFailed] = useState(false)
   async function signOut() {
@@ -144,7 +147,7 @@ export function Settings({ library, onRestore, onClose, email, saving, dirty, pr
   return <Dialog title="Settings" onClose={onClose}>
     <div className="account-row">
       <div><strong>{email}</strong>
-        <p><Cloud />{saving ? 'Saving…' : problem && dirty ? 'Changes not synced' : problem ? 'Reload to sync' : 'Synced'}</p>
+        <p><Cloud />{saving ? 'Saving…' : problem && dirty ? 'Changes not synced' : problem ? 'Reload to sync' : dirty ? 'Save pending' : 'Synced'}</p>
       </div>
       <button className="btn" disabled={saving || leaving} onClick={signOut}><LogOut />Sign out</button>
     </div>
@@ -157,9 +160,20 @@ export function Settings({ library, onRestore, onClose, email, saving, dirty, pr
         {onPrevious && <button className="btn" onClick={onPrevious}><Import />Import from 127.0.0.1</button>}
       </div>
     </>}
-    <h3>Library backup</h3>
-    <p>Download a copy of all your decks and scores or restore a previous backup.</p>
+    <h3>Decks and backups</h3>
+    <p>Import a single deck as a new copy. A full backup includes all decks and scores.</p>
+    <input ref={deckPicker} type="file" accept=".json,application/json" hidden onChange={async e => {
+      const file = e.target.files?.[0]
+      e.target.value = ''
+      if (!file) return
+      try {
+        onDeckImport(readDeck(await file.text()))
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not open this deck.')
+      }
+    }} />
     <div className="settings-actions">
+      <button className="btn" disabled={problem} onClick={() => deckPicker.current?.click()}><FileUp />Import deck</button>
       <button className="btn" onClick={() => downloadBackup(JSON.stringify(library))}><Download />Download backup</button>
       <button className="btn" disabled={problem} onClick={() => picker.current?.click()}><Upload />Restore backup</button>
     </div>

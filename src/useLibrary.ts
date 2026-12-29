@@ -8,19 +8,29 @@ type View = {
   library: Library
   dirty: boolean
   saving: boolean
+  queued: boolean
   problem: 'conflict' | 'write' | null
 }
+
+const idleDelay = 15_000
+const maximumDelay = 90_000
+const focusInterval = 10_000
 
 // One queue per signed-in session. Nothing is persisted in the browser.
 export function createLibrarySync(initial: Snapshot, onExpired: SessionExpired) {
   let version = initial.version
-  let view: View = { library: initial.library, dirty: false, saving: false, problem: null }
+  let view: View = { library: initial.library, dirty: false, saving: false, queued: false, problem: null }
   let expired = false
   let checking = false
+  let lastCheck = -Infinity
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let deadline: number | undefined
+  let next: 'now' | 'progress' | undefined
   const listeners = new Set<() => void>()
 
   function publish(changes: Partial<View>) {
     view = { ...view, ...changes }
+    view.queued = next === 'progress' && !view.saving && !view.problem
     listeners.forEach(notify => notify())
   }
 
@@ -28,18 +38,52 @@ export function createLibrarySync(initial: Snapshot, onExpired: SessionExpired) 
     return view.dirty ? { library: view.library, version } : undefined
   }
 
+  function clearProgress() {
+    clearTimeout(timer)
+    timer = undefined
+    deadline = undefined
+  }
+
+  function scheduleProgress() {
+    const now = Date.now()
+    deadline ??= now + maximumDelay
+    clearTimeout(timer)
+    timer = setTimeout(save, Math.min(idleDelay, Math.max(0, deadline - now)))
+  }
+
   function authorized(response: Response) {
     if (expired || !listeners.size) return false
     if (response.status !== 401) return true
     expired = true
+    clearProgress()
+    next = undefined
+    publish({ saving: false })
     onExpired(pendingChanges())
     return false
   }
 
-  // Only one PUT can be in flight. Changes made while waiting are folded into
-  // the next write, which must use the version this one actually committed.
+  function fail(problem: 'conflict' | 'write') {
+    clearProgress()
+    next = undefined
+    publish({ saving: false, problem })
+  }
+
+  function committed(newVersion: string) {
+    version = newVersion
+    publish({ saving: false, dirty: !!next })
+    if (next === 'now') void save()
+  }
+
+  // Only one PUT can be in flight. A manual save or an elapsed progress timer
+  // promotes any waiting changes to an immediate write after that PUT commits.
   async function save() {
-    if (expired || !listeners.size || !view.dirty || view.saving || view.problem === 'conflict') return
+    if (expired || !listeners.size || !view.dirty || view.problem === 'conflict') return
+    clearProgress()
+    if (view.saving) {
+      if (next) next = 'now'
+      return
+    }
+    next = undefined
     const library = view.library
     publish({ saving: true, problem: null })
     try {
@@ -50,32 +94,34 @@ export function createLibrarySync(initial: Snapshot, onExpired: SessionExpired) 
         keepalive: new Blob([body]).size < 64 * 1024,
       })
       if (!authorized(response)) return
-      if (response.status === 409) {
-        publish({ saving: false, problem: 'conflict' })
-        return
-      }
+      if (response.status === 409) return fail('conflict')
       if (!response.ok) throw new Error()
       const result = await response.json()
       if (typeof result.version !== 'string' || !result.version) throw new Error()
-      version = result.version
-      publish({ saving: false, dirty: library !== view.library })
-      if (view.dirty) void save()
+      committed(result.version)
     } catch {
-      publish({ saving: false, problem: 'write' })
+      fail('write')
     }
   }
 
-  function update(change: (current: Library) => Library) {
-    if (expired) return
+  function update(change: (current: Library) => Library, policy?: 'progress') {
+    if (expired || !listeners.size) return
     const library = change(view.library)
     if (library === view.library) return
+    if (view.problem !== 'conflict') {
+      // A flip must never delay an edit that is waiting for an earlier PUT.
+      next = policy === 'progress' && next !== 'now' ? 'progress' : 'now'
+      if (next === 'progress') scheduleProgress()
+    }
     publish({ library, dirty: true })
-    void save()
+    if (next === 'now') void save()
   }
 
   async function refresh() {
-    if (expired || checking || view.saving) return
+    if (expired || !listeners.size || checking || view.saving) return
     if (view.problem === 'write') return save()
+    if (Date.now() - lastCheck < focusInterval) return
+    lastCheck = Date.now()
     checking = true
     const expected = version
     try {
@@ -98,7 +144,11 @@ export function createLibrarySync(initial: Snapshot, onExpired: SessionExpired) 
 
   function subscribe(notify: () => void) {
     listeners.add(notify)
-    return () => { listeners.delete(notify) }
+    if (listeners.size === 1 && !expired && next === 'progress') scheduleProgress()
+    return () => {
+      listeners.delete(notify)
+      if (!listeners.size) clearProgress()
+    }
   }
 
   return { subscribe, pendingChanges, getSnapshot: () => view, update, retry: save, refresh }
@@ -115,15 +165,21 @@ export function useLibrary(initial: Snapshot, onExpired: SessionExpired) {
     function visible() {
       if (!document.hidden) void sync.refresh()
     }
+    function visibilityChanged() {
+      if (document.hidden) void sync.retry()
+      else visible()
+    }
     window.addEventListener('beforeunload', warn)
     window.addEventListener('focus', visible)
     window.addEventListener('online', visible)
-    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('pagehide', sync.retry)
+    document.addEventListener('visibilitychange', visibilityChanged)
     return () => {
       window.removeEventListener('beforeunload', warn)
       window.removeEventListener('focus', visible)
       window.removeEventListener('online', visible)
-      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('pagehide', sync.retry)
+      document.removeEventListener('visibilitychange', visibilityChanged)
     }
   }, [sync])
 
